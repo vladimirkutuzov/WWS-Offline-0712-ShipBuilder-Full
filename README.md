@@ -1,5 +1,7 @@
 # WWS-Offline-0712 ShipBuilder
 
+Base on wws-offline-0712 (https://github.com/TenSir227/wws-offline-0712) by @TenSir227
+
 Standalone local Web UI tool for creating, editing, and installing custom ships in **WWS-Offline-0712** (World of Warships 0.7.12.1219756).
 
 - **Simplified Chinese Guide:** [README-ShipBuilder-ZH.md](README-ShipBuilder-ZH.md)
