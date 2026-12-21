@@ -7,6 +7,9 @@ Standalone local Web UI tool for creating, editing, and installing custom ships 
 - **Simplified Chinese Guide:** [README-ShipBuilder-ZH.md](README-ShipBuilder-ZH.md)
 - **AI Developer Handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
 
+目前已知问题/未做:部分极端数值会造成载入卡死或crash, 消耗品数值和游戏裡显示的不一致, 消耗品装填时间修改似乎无效 / 未做航母部分
+有能力的人可以直接拿去改，也可以公开分享
+
 ---
 
 ================================================================
