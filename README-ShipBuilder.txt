@@ -1,0 +1,48 @@
+================================================================
+  WWS-Offline-0712 ShipBuilder (Full Source + Portable Package)
+================================================================
+
+INSTALLATION
+------------
+1. Close WorldOfWarships.exe and wws-local-server.exe if running.
+2. Extract / drag the contents of this zip directly into your
+   WWS-Offline-0712 folder (the same folder as Start-0712.cmd).
+   - No existing game files are overwritten.
+3. Double-click ShipBuilder.cmd to open the Web UI in your browser
+   (http://127.0.0.1:20718/).
+
+FEATURES
+--------
+- Choose any of the 336 stock surface ships extracted directly from
+  GameParams.data as your base hull.
+- Swap Main Battery turrets, Torpedo launchers, and Secondary gun
+  mounts one by one from all stock donors.
+- Customize Hull stats (HP, Speed, Turning Radius, Rudder, Concealment),
+  Main/Secondary shell stats (Damage, Velocity, Reload, Range, Sigma,
+  Turret Turn Speed, Fire Chance, HE Pen, AP Krupp), and Torpedoes.
+- Automatic client ISA ballistic velocity safety guard (prevents the
+  0.7.12 precalculate_pitches 44.3km NaN startup crash).
+- Consumables Configurator: equip up to 5 distinct consumables (including
+  Damage Control / 損管) with fully editable Cooldown, Duration, Charges
+  (-1 = unlimited), Heal Rate, Speed Boost, Radar/Hydro range, Smoke
+  duration/radius, Reload Booster, AA multiplier, Torpedo Reload Booster,
+  Spotter, and Fighter — synced to both server and client.
+- Transactional installs with automatic backups (server/saves/ship-builder-backups)
+  and full battle dry-run verification + atomic rollback on any error.
+- Custom ships are automatically added to the in-game Armory (Coal) and
+  Premium Shop (Gold). (Hooks port_arsenal.py automatically on first install,
+  saving a .shipbuilder.bak backup first.)
+
+INCLUDED FILES (FULL SOURCE CODE)
+---------------------------------
+- ShipBuilder.cmd
+- README-ShipBuilder.txt
+- README-ShipBuilder-ZH.md                     (Simplified Chinese guide)
+- AI-HANDOFF.md                                (Technical handoff guide for AI editors)
+- tools/ship_builder/app.py                    (Local Python 2.7 HTTP server)
+- tools/ship_builder/catalog.py                (Game data & weapon/consumable catalog)
+- tools/ship_builder/extract_stock_catalog.py  (Direct GameParams.data extractor)
+- tools/ship_builder/builder.py                (Transactional ship installer/editor/uninstaller)
+- tools/ship_builder/index.html                (Standalone Web UI)
+- server/client/bin/1219756/res_mods/0.7.12.0/PnFMods/ShipBuilderConsumables/Main.py
+                                               (Client PnFMod syncing edited consumable params)

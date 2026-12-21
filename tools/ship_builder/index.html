@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WWS 0.7.12 ShipBuilder</title>
+<style>
+  :root {
+    --bg: #0b1320;
+    --panel: #121e31;
+    --panel2: #17263d;
+    --border: #273c5c;
+    --text: #e6eef8;
+    --muted: #8fa6c6;
+    --accent: #38bdf8;
+    --gold: #f5c451;
+    --ok: #22c55e;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; background: #0e1828; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; color: var(--gold); }
+  .badges { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .badge {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--panel2); border: 1px solid var(--border);
+  }
+  .badge.ok { color: #86efac; border-color: #166534; background: #052e16; }
+  .badge.warn { color: #fde68a; border-color: #92400e; background: #451a03; }
+  .badge.err { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+  .layout { display: grid; grid-template-columns: 290px 1fr; min-height: calc(100vh - 54px); }
+  aside {
+    border-right: 1px solid var(--border); padding: 14px; background: #0e1828;
+    overflow-y: auto; max-height: calc(100vh - 54px); position: sticky; top: 54px;
+  }
+  aside h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; }
+  main { padding: 18px 24px 80px; max-width: 1120px; }
+  .ship-item {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; margin-bottom: 10px;
+  }
+  .ship-item .title { font-weight: 700; color: var(--gold); font-size: 14px; }
+  .ship-item .meta { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+  .ship-item .actions { display: flex; gap: 6px; }
+  section.card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  section.card h3 {
+    margin: 0 0 12px; font-size: 15px; color: var(--accent);
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px 14px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  input, select, textarea {
+    background: #0a121f; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 9px; font-size: 13px; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--panel2); color: var(--text); padding: 7px 12px; font-size: 13px; font-weight: 600;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  button.gold { background: #b45309; border-color: var(--gold); color: #fff; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+  button.sm { padding: 4px 8px; font-size: 12px; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .slot-row {
+    display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 8px 10px; margin-bottom: 8px;
+  }
+  .slot-row.no-rot { grid-template-columns: 150px 1fr; }
+  .slot-label { font-weight: 600; font-size: 13px; color: #cbd5e1; }
+  .slot-sub { font-size: 11px; color: var(--muted); }
+  .subpanel {
+    background: #0e1828; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; margin-top: 10px;
+  }
+  .subpanel h4 { margin: 0 0 10px; font-size: 13px; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .logbox {
+    background: #060b14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap; max-height: 240px; overflow-y: auto; margin-top: 12px;
+    display: none;
+  }
+  .logbox.show { display: block; }
+  .logbox.ok { border-color: #166534; color: #86efac; }
+  .logbox.err { border-color: #991b1b; color: #fca5a5; }
+  .footer-bar {
+    position: fixed; bottom: 0; left: 290px; right: 0;
+    background: #0e1828; border-top: 1px solid var(--border);
+    padding: 10px 24px; display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>WWS 0.7.12 ShipBuilder</h1>
+  <div class="badges">
+    <span id="badge-game" class="badge">Checking game...</span>
+    <span id="badge-cat" class="badge">Loading catalog...</span>
+    <button class="sm" onclick="refreshAll()">Refresh</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 style="margin:0;">Installed Custom Ships</h2>
+      <button class="sm primary" onclick="startNewShip()">+ New</button>
+    </div>
+    <div id="custom-ships-list" class="muted">Loading...</div>
+    <div class="subpanel" style="margin-top:16px;">
+      <h4>Full 358-Ship Extractor</h4>
+      <div class="muted" id="dump-note">Checking...</div>
+    </div>
+  </aside>
+
+  <main>
+    <section class="card">
+      <h3>
+        <span>1. Base Ship &amp; Hull</span>
+        <span id="edit-indicator" class="muted">Creating new custom ship</span>
+      </h3>
+      <div class="toolbar">
+        <select id="filter-nation" style="width:150px" onchange="renderBaseOptions()">
+          <option value="">All Nations</option>
+        </select>
+        <select id="filter-species" style="width:140px" onchange="renderBaseOptions()">
+          <option value="">All Classes</option>
+          <option value="Destroyer">Destroyer</option>
+          <option value="Cruiser">Cruiser</option>
+          <option value="Battleship">Battleship</option>
+        </select>
+        <input id="filter-search" placeholder="Search base ship name/index..." style="width:220px" oninput="renderBaseOptions()">
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <label class="field">Base Ship (from game)
+          <select id="base-ship" onchange="onBaseShipChanged()"></select>
+        </label>
+        <label class="field">Custom Ship Name
+          <input id="display-name" placeholder="e.g. Yamakaze">
+        </label>
+      </div>
+      <label class="field" style="margin-bottom:12px;">Description (Armory &amp; Port)
+        <input id="description" placeholder="Custom ship description">
+      </label>
+      <div class="grid">
+        <label class="field">Tier (8-10 Premium)
+          <input id="level" type="number" min="8" max="10" value="10">
+        </label>
+        <label class="field">Armory Price (Coal)
+          <input id="coal-price" type="number" min="1" value="100000">
+        </label>
+        <label class="field">Shop Price (Gold)
+          <input id="gold-price" type="number" min="1" value="20000">
+        </label>
+        <label class="field">Hull HP
+          <input id="hull-hp" type="number" min="1000" step="100">
+        </label>
+        <label class="field">Max Speed (kt)
+          <input id="hull-speed" type="number" min="5" step="0.5">
+        </label>
+        <label class="field">Turning Radius (m)
+          <input id="hull-turn" type="number" min="100" step="10">
+        </label>
+        <label class="field">Rudder Shift (s)
+          <input id="hull-rudder" type="number" min="0.5" step="0.1">
+        </label>
+        <label class="field">Surface Detect (km)
+          <input id="hull-conceal-ship" type="number" min="1" step="0.1">
+        </label>
+        <label class="field">Air Detect (km)
+          <input id="hull-conceal-plane" type="number" min="1" step="0.1">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>
+        <span>2. Main Battery (Swap Each Turret One by One)</span>
+        <div style="display:flex;gap:6px;">
+          <button class="sm" onclick="applyMainSlot1ToAll()">Apply Turret #1 to All</button>
+          <button class="sm gold" onclick="loadDonorStatsFromSlot1()">Load Turret #1 Stock Stats</button>
+        </div>
+      </h3>
+      <div id="main-slots-container"></div>
+
+      <div class="subpanel">
+        <h4>Main Battery General Parameters</h4>
+        <div class="grid">
+          <label class="field">Reload Time (s)
+            <input id="gun-delay" type="number" min="0.5" step="0.1">
+          </label>
+          <label class="field">Firing Range (km)
+            <input id="gun-range" type="number" min="3" step="0.1">
+          </label>
+          <label class="field">Sigma (Accuracy)
+            <input id="gun-sigma" type="number" min="0.5" max="5" step="0.05">
+          </label>
+          <label class="field">Default Turret Turn (°/s)
+            <input id="gun-rot" type="number" min="0.5" step="0.5" onchange="syncAllRot()">
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="subpanel">
+          <h4>
+            <span>HE Shell</span>
+            <span style="display:flex;gap:4px;">
+              <button class="sm" onclick="mulField('he-dmg', 2)">×2 Dmg</button>
+              <button class="sm" onclick="mulField('he-spd', 2)">×2 Vel</button>
+            </span>
+          </h4>
+          <label class="field" style="margin-bottom:8px;">Donor HE Shell Base
+            <select id="he-donor" onchange="onShellDonorChange('he')"></select>
+          </label>
+          <div class="grid">
+            <label class="field">Alpha Damage
+              <input id="he-dmg" type="number" min="100" step="100">
+            </label>
+            <label class="field">Velocity (m/s, auto-capped for client safety)
+              <input id="he-spd" type="number" min="200" max="4000" step="10">
+            </label>
+            <label class="field">Fire Chance (0-1)
+              <input id="he-fire" type="number" min="0" max="1" step="0.01">
+            </label>
+            <label class="field">HE Pen (mm)
+              <input id="he-pen" type="number" min="1" step="1">
+            </label>
+          </div>
+        </div>
+
+        <div class="subpanel">
+          <h4>
+            <span>AP Shell</span>
+            <span style="display:flex;gap:4px;">
+              <button class="sm" onclick="mulField('ap-dmg', 2)">×2 Dmg</button>
+              <button class="sm" onclick="mulField('ap-spd', 2)">×2 Vel</button>
+            </span>
+          </h4>
+          <label class="field" style="margin-bottom:8px;">Donor AP Shell Base
+            <select id="ap-donor" onchange="onShellDonorChange('ap')"></select>
+          </label>
+          <div class="grid">
+            <label class="field">Alpha Damage
+              <input id="ap-dmg" type="number" min="100" step="100">
+            </label>
+            <label class="field">Velocity (m/s, auto-capped for client safety)
+              <input id="ap-spd" type="number" min="200" max="4000" step="10">
+            </label>
+            <label class="field">Krupp (Pen Power)
+              <input id="ap-krupp" type="number" min="100" step="50">
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="torp-card">
+      <h3>
+        <span>3. Torpedo Tubes (Swap Each Launcher One by One)</span>
+        <div style="display:flex;gap:6px;">
+          <button class="sm" onclick="applyTorpSlot1ToAll()">Apply Launcher #1 to All</button>
+          <button class="sm gold" onclick="loadTorpStatsFromSlot1()">Load Launcher #1 Stats</button>
+        </div>
+      </h3>
+      <div id="torp-empty" class="muted" style="display:none;">This base ship's 3D hull has no torpedo launcher sockets.</div>
+      <div id="torp-body">
+        <div id="torp-slots-container"></div>
+        <div class="subpanel">
+          <h4>Torpedo Parameters</h4>
+          <div class="grid">
+            <label class="field">Reload Time (s)
+              <input id="torp-delay" type="number" min="1" step="1">
+            </label>
+            <label class="field">Torpedo Speed (kt)
+              <input id="torp-speed" type="number" min="20" step="1">
+            </label>
+            <label class="field">Range (km)
+              <input id="torp-range" type="number" min="2" step="0.5">
+            </label>
+            <label class="field">Damage
+              <input id="torp-dmg" type="number" min="1000" step="500">
+            </label>
+            <label class="field">Arming Time (s)
+              <input id="torp-arming" type="number" min="0.1" step="0.1">
+            </label>
+            <label class="field">Narrow Spread (°)
+              <input id="torp-narrow" type="number" min="1" step="0.5">
+            </label>
+            <label class="field">Wide Spread (°)
+              <input id="torp-wide" type="number" min="2" step="0.5">
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-card">
+      <h3>
+        <span>4. Secondary Guns (Swap Each Mount One by One)</span>
+        <div style="display:flex;gap:6px;">
+          <button class="sm" onclick="applySecSlot1ToAll()">Apply Mount #1 to All</button>
+          <button class="sm gold" onclick="loadSecStatsFromSlot1()">Load Mount #1 Stock Stats</button>
+        </div>
+      </h3>
+      <div id="sec-empty" class="muted" style="display:none;">This base ship's 3D hull has no secondary battery sockets.</div>
+      <div id="sec-body">
+        <div id="sec-slots-container"></div>
+        <div class="subpanel">
+          <h4>Secondary Battery Parameters</h4>
+          <div class="grid">
+            <label class="field">Reload Time (s)
+              <input id="sec-delay" type="number" min="0.5" step="0.2">
+            </label>
+            <label class="field">Range (km)
+              <input id="sec-range" type="number" min="2" step="0.5">
+            </label>
+            <label class="field">Shell Damage
+              <input id="sec-dmg" type="number" min="100" step="100">
+            </label>
+            <label class="field">Shell Velocity (m/s, auto-capped)
+              <input id="sec-spd" type="number" min="200" max="4000" step="20">
+            </label>
+            <label class="field">Fire Chance (0-1)
+              <input id="sec-fire" type="number" min="0" max="1" step="0.01">
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="cons-card">
+      <h3>
+        <span>5. Consumables Configurator (<span id="cons-count">0</span> / 5 Slots, incl. 損管)</span>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-add-cons" class="sm gold" onclick="addConsumableSlot()">+ Add Consumable</button>
+          <button class="sm" onclick="resetConsumablesToBase()">Reset to Base Ship</button>
+        </div>
+      </h3>
+      <div class="muted" style="margin-bottom:10px;">
+        Add up to 5 distinct consumables (Slot 1 is usually 伤害控制小组 / 損管). Charges <b>-1</b> = Unlimited. All edited parameters sync to both server and client!
+      </div>
+      <div id="cons-slots-container"></div>
+    </section>
+
+    <div id="result-log" class="logbox"></div>
+  </main>
+</div>
+
+<div class="footer-bar">
+  <span id="footer-status" class="muted">Ready. All installs automatically back up modified files and run full validation.</span>
+  <button id="btn-install" class="primary" onclick="installShip()">Install Custom Ship to Game</button>
+</div>
+
+<script>
+let CATALOG = null;
+let CUSTOM_SHIPS = [];
+let STATUS = null;
+let EDIT_SHIP_ID = null;
+let CONS_SLOTS = [];
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+function el(id) { return document.getElementById(id); }
+
+async function refreshAll() {
+  const [st, cat, ships] = await Promise.all([
+    api('/api/status'), api('/api/catalog'), api('/api/ships')
+  ]);
+  STATUS = st; CATALOG = cat; CUSTOM_SHIPS = ships.ships || [];
+
+  const gb = el('badge-game');
+  if (st.running && st.running.length) {
+    gb.className = 'badge err';
+    gb.textContent = 'Game Running: ' + st.running.join(', ') + ' (Close before installing)';
+    el('btn-install').disabled = true;
+  } else {
+    gb.className = 'badge ok';
+    gb.textContent = 'Game Closed (Ready)';
+    el('btn-install').disabled = false;
+  }
+
+  const cb = el('badge-cat');
+  if (cat.mode === 'full') {
+    cb.className = 'badge ok';
+    cb.textContent = 'Full Catalog: ' + cat.baseShips.length + ' stock ships';
+    el('dump-note').textContent = 'Full GameParams catalog loaded (' + cat.baseShips.length + ' ships, ' + cat.donorMainTurrets.length + ' turrets, ' + cat.donorTorpedoes.length + ' torps, ' + cat.donorSecondaries.length + ' secondaries).';
+  } else {
+    cb.className = 'badge warn';
+    cb.textContent = 'Bootstrap: ' + cat.baseShips.length + '/' + cat.totalStockSurface + ' ships';
+    el('dump-note').innerHTML = 'Showing ' + cat.baseShips.length + ' flagship stock ships right now. Launch <b>Start-0712.cmd</b> once and StockCatalogDumper will automatically extract all <b>' + cat.totalStockSurface + '</b> stock ships &amp; weapons.';
+  }
+
+  // Populate nations filter
+  const nations = Array.from(new Set(cat.baseShips.map(s => s.nation))).sort();
+  const fn = el('filter-nation');
+  const prevN = fn.value;
+  fn.innerHTML = '<option value="">All Nations</option>' + nations.map(n => '<option value="'+n+'">'+n+'</option>').join('');
+  fn.value = prevN;
+
+  // Populate donor shells
+  el('he-donor').innerHTML = cat.donorShellsHE.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
+  el('ap-donor').innerHTML = cat.donorShellsAP.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
+
+  renderCustomShips();
+  renderBaseOptions(true);
+}
+
+function renderCustomShips() {
+  const box = el('custom-ships-list');
+  if (!CUSTOM_SHIPS.length) {
+    box.innerHTML = '<div class="muted">No custom ships yet.</div>';
+    return;
+  }
+  box.innerHTML = CUSTOM_SHIPS.map(s => `
+    <div class="ship-item">
+      <div class="title">${esc(s.displayName)} <span class="muted">[${esc(s.index)}]</span></div>
+      <div class="meta">T${s.level} ${esc(s.nation)} ${esc(s.species)}<br>Armory #${s.offerId} (${s.coalPrice.toLocaleString()} Coal) · ${s.goldPrice.toLocaleString()} Gold</div>
+      <div class="actions">
+        ${s.spec ? `<button class="sm" onclick="editCustomShip(${s.shipId})">Edit</button>` : ''}
+        <button class="sm danger" onclick="deleteCustomShip(${s.shipId}, '${esc(s.displayName)}')">Uninstall</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderBaseOptions(keepCurrent) {
+  const n = el('filter-nation').value;
+  const sp = el('filter-species').value;
+  const q = el('filter-search').value.trim().toLowerCase();
+  const list = CATALOG.baseShips.filter(s =>
+    (!n || s.nation === n) &&
+    (!sp || s.species === sp) &&
+    (!q || s.title.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.index.toLowerCase().includes(q))
+  );
+  const sel = el('base-ship');
+  const prev = sel.value;
+  sel.innerHTML = list.map(s =>
+    `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} ${s.species} · ${s.mainSlots.length}G/${s.torpSlots.length}T/${s.secSlots.length}S)</option>`
+  ).join('');
+  if (keepCurrent && prev && list.some(s => s.sid === prev)) {
+    sel.value = prev;
+  } else if (list.length) {
+    sel.value = list[0].sid;
+    onBaseShipChanged();
+  }
+}
+
+function currentBase() {
+  const sid = el('base-ship').value;
+  return CATALOG.baseShips.find(s => s.sid === sid);
+}
+
+function onBaseShipChanged() {
+  const b = currentBase();
+  if (!b) return;
+  if (!EDIT_SHIP_ID) {
+    el('display-name').value = b.title + ' Custom';
+    el('description').value = 'Custom ' + b.species + ' based on ' + b.title + '.';
+  }
+  el('level').value = Math.max(8, Math.min(10, b.level));
+  el('hull-hp').value = b.hp;
+  el('hull-speed').value = b.speed;
+  el('hull-turn').value = b.turn;
+  el('hull-rudder').value = b.rudder;
+  el('hull-conceal-ship').value = b.concealShip;
+  el('hull-conceal-plane').value = b.concealPlane;
+
+  // Main slots
+  const mainOpts = CATALOG.donorMainTurrets.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+  el('main-slots-container').innerHTML = b.mainSlots.map((slot, i) => `
+    <div class="slot-row">
+      <div><div class="slot-label">Turret #${i+1}</div><div class="slot-sub">${esc(slot.hp)} · base ×${slot.barrels}</div></div>
+      <select id="main-slot-${i}">${mainOpts}</select>
+      <input id="main-rot-${i}" type="number" min="0.5" step="0.5" value="${slot.rotSpeed}" title="Turn °/s">
+    </div>
+  `).join('');
+  b.mainSlots.forEach((slot, i) => {
+    const sEl = el('main-slot-' + i);
+    if (sEl) sEl.value = slot.donorKey;
+  });
+
+  // Main gun general + shells
+  el('gun-delay').value = b.guns.delay;
+  el('gun-range').value = b.guns.distanceKm;
+  el('gun-sigma').value = b.guns.sigma;
+  el('gun-rot').value = b.mainSlots[0] ? b.mainSlots[0].rotSpeed : 6.0;
+  if (b.guns.heId && CATALOG.donorShellsHE.some(x => x.id === b.guns.heId)) el('he-donor').value = b.guns.heId;
+  if (b.guns.apId && CATALOG.donorShellsAP.some(x => x.id === b.guns.apId)) el('ap-donor').value = b.guns.apId;
+  el('he-dmg').value = b.guns.heDamage || 2000;
+  el('he-spd').value = b.guns.heSpeed || 800;
+  el('he-fire').value = b.guns.heFire || 0.08;
+  el('he-pen').value = b.guns.hePen || 25;
+  el('ap-dmg').value = b.guns.apDamage || 3000;
+  el('ap-spd').value = b.guns.apSpeed || 800;
+  el('ap-krupp').value = b.guns.apKrupp || 2000;
+
+  // Torp slots
+  if (b.torpSlots && b.torpSlots.length) {
+    el('torp-empty').style.display = 'none';
+    el('torp-body').style.display = 'block';
+    const torpOpts = CATALOG.donorTorpedoes.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+    el('torp-slots-container').innerHTML = b.torpSlots.map((slot, i) => `
+      <div class="slot-row no-rot">
+        <div><div class="slot-label">Launcher #${i+1}</div><div class="slot-sub">${esc(slot.hp)} · base ×${slot.barrels}</div></div>
+        <select id="torp-slot-${i}">${torpOpts}</select>
+      </div>
+    `).join('');
+    b.torpSlots.forEach((slot, i) => {
+      const tEl = el('torp-slot-' + i);
+      if (tEl) tEl.value = slot.donorKey;
+    });
+    const t0 = b.torpSlots[0];
+    el('torp-delay').value = t0.delay;
+    el('torp-speed').value = t0.speed;
+    el('torp-range').value = t0.rangeKm;
+    el('torp-dmg').value = t0.damage;
+    el('torp-arming').value = t0.arming;
+    el('torp-narrow').value = t0.arcs[0] || 6;
+    el('torp-wide').value = t0.arcs[1] || 20;
+  } else {
+    el('torp-empty').style.display = 'block';
+    el('torp-body').style.display = 'none';
+  }
+
+  // Secondary slots
+  if (b.secSlots && b.secSlots.length) {
+    el('sec-empty').style.display = 'none';
+    el('sec-body').style.display = 'block';
+    const secOpts = '<option value="">(Keep Base Secondary Model)</option>' +
+      CATALOG.donorSecondaries.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+    el('sec-slots-container').innerHTML = b.secSlots.map((slot, i) => `
+      <div class="slot-row no-rot">
+        <div><div class="slot-label">Mount #${i+1}</div><div class="slot-sub">${esc(slot.hp || ('Slot '+(i+1)))} · ${slot.caliberMm}mm ×${slot.barrels}</div></div>
+        <select id="sec-slot-${i}">${secOpts}</select>
+      </div>
+    `).join('');
+    b.secSlots.forEach((slot, i) => {
+      const sEl = el('sec-slot-' + i);
+      if (sEl && CATALOG.donorSecondaries.some(d => d.key === slot.donorKey)) sEl.value = slot.donorKey;
+    });
+    const s0 = b.secSlots[0];
+    el('sec-delay').value = s0.delay;
+    el('sec-range').value = s0.distanceKm;
+    el('sec-dmg').value = s0.alphaDamage;
+    el('sec-spd').value = s0.bulletSpeed;
+    el('sec-fire').value = s0.burnProb;
+  } else {
+    el('sec-empty').style.display = 'block';
+    el('sec-body').style.display = 'none';
+  }
+
+  // Consumables
+  CONS_SLOTS = (b.defaultConsumables || []).slice(0, 5).map(c => ({
+    type: c.type,
+    params: Object.assign({}, c.params),
+  }));
+  if (!CONS_SLOTS.length) {
+    const dc = CATALOG.consumableCatalog[0];
+    CONS_SLOTS = [{ type: dc.type, params: Object.assign({}, dc.defaults) }];
+  }
+  renderConsumables();
+}
+
+function applyMainSlot1ToAll() {
+  const b = currentBase(); if (!b) return;
+  const v = el('main-slot-0').value;
+  const r = el('main-rot-0').value;
+  b.mainSlots.forEach((_, i) => { el('main-slot-' + i).value = v; el('main-rot-' + i).value = r; });
+}
+
+function loadDonorStatsFromSlot1() {
+  const dkey = el('main-slot-0').value;
+  const d = CATALOG.donorMainTurrets.find(x => x.key === dkey);
+  if (!d) return;
+  el('gun-delay').value = d.delay;
+  el('gun-range').value = d.distanceKm;
+  el('gun-sigma').value = d.sigma;
+  el('gun-rot').value = d.rotSpeed;
+  syncAllRot();
+  if (d.heId && CATALOG.donorShellsHE.some(x => x.id === d.heId)) {
+    el('he-donor').value = d.heId;
+    onShellDonorChange('he');
+  }
+  if (d.apId && CATALOG.donorShellsAP.some(x => x.id === d.apId)) {
+    el('ap-donor').value = d.apId;
+    onShellDonorChange('ap');
+  }
+}
+
+function syncAllRot() {
+  const b = currentBase(); if (!b) return;
+  const r = el('gun-rot').value;
+  b.mainSlots.forEach((_, i) => { if (el('main-rot-' + i)) el('main-rot-' + i).value = r; });
+}
+
+function onShellDonorChange(kind) {
+  const id = parseInt(el(kind + '-donor').value, 10);
+  const list = kind === 'he' ? CATALOG.donorShellsHE : CATALOG.donorShellsAP;
+  const s = list.find(x => x.id === id);
+  if (!s) return;
+  el(kind + '-dmg').value = s.alphaDamage;
+  el(kind + '-spd').value = s.bulletSpeed;
+  if (kind === 'he') {
+    el('he-fire').value = s.burnProb;
+    el('he-pen').value = s.alphaPiercingHE;
+  } else {
+    el('ap-krupp').value = s.bulletKrupp;
+  }
+}
+
+function mulField(id, factor) {
+  const inp = el(id);
+  const v = parseFloat(inp.value);
+  if (!isNaN(v)) inp.value = Math.round(v * factor * 10) / 10;
+}
+
+function applyTorpSlot1ToAll() {
+  const b = currentBase(); if (!b) return;
+  const v = el('torp-slot-0').value;
+  b.torpSlots.forEach((_, i) => { el('torp-slot-' + i).value = v; });
+}
+
+function loadTorpStatsFromSlot1() {
+  const dkey = el('torp-slot-0').value;
+  const d = CATALOG.donorTorpedoes.find(x => x.key === dkey);
+  if (!d) return;
+  el('torp-delay').value = d.delay;
+  el('torp-speed').value = d.speed;
+  el('torp-range').value = d.rangeKm;
+  el('torp-dmg').value = d.damage;
+  el('torp-arming').value = d.arming;
+  el('torp-narrow').value = d.arcs[0] || 6;
+  el('torp-wide').value = d.arcs[1] || 20;
+}
+
+function applySecSlot1ToAll() {
+  const b = currentBase(); if (!b) return;
+  const v = el('sec-slot-0').value;
+  b.secSlots.forEach((_, i) => { el('sec-slot-' + i).value = v; });
+}
+
+function loadSecStatsFromSlot1() {
+  const dkey = el('sec-slot-0') ? el('sec-slot-0').value : '';
+  const d = CATALOG.donorSecondaries.find(x => x.key === dkey);
+  if (!d) return;
+  el('sec-delay').value = d.delay;
+  el('sec-range').value = d.distanceKm;
+  el('sec-dmg').value = d.alphaDamage;
+  el('sec-spd').value = d.bulletSpeed;
+  el('sec-fire').value = d.burnProb;
+}
+
+function consDef(type) {
+  return (CATALOG.consumableCatalog || []).find(c => c.type === type);
+}
+
+function renderConsumables() {
+  const box = el('cons-slots-container');
+  el('cons-count').textContent = String(CONS_SLOTS.length);
+  el('btn-add-cons').disabled = CONS_SLOTS.length >= 5;
+  const usedTypes = new Set(CONS_SLOTS.map(s => s.type));
+  box.innerHTML = CONS_SLOTS.map((slot, i) => {
+    const cdef = consDef(slot.type) || CATALOG.consumableCatalog[0];
+    const opts = CATALOG.consumableCatalog.map(c => {
+      const disabled = (c.type !== slot.type && usedTypes.has(c.type)) ? ' disabled' : '';
+      const sel = (c.type === slot.type) ? ' selected' : '';
+      return `<option value="${c.type}"${sel}${disabled}>${esc(c.label)}</option>`;
+    }).join('');
+    const p = slot.params || {};
+    const extraHtml = (cdef.extraFields || []).map(f => {
+      const val = (p[f.key] !== undefined) ? p[f.key] : cdef.defaults[f.key];
+      return `
+        <label class="field">${esc(f.label)}
+          <input type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${val}"
+            onchange="updateConsParam(${i}, '${f.key}', parseFloat(this.value))">
+        </label>
+      `;
+    }).join('');
+    return `
+      <div class="subpanel" style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong style="min-width:60px;color:#d6b26e;">Slot #${i+1}</strong>
+          <select style="flex:1;" onchange="changeConsType(${i}, this.value)">${opts}</select>
+          <button class="sm danger" onclick="removeConsumableSlot(${i})" ${CONS_SLOTS.length <= 1 ? 'disabled' : ''}>Remove</button>
+        </div>
+        <div class="grid">
+          <label class="field">Cooldown (s)
+            <input type="number" min="1" step="1" value="${p.reloadTime !== undefined ? p.reloadTime : cdef.defaults.reloadTime}"
+              onchange="updateConsParam(${i}, 'reloadTime', parseFloat(this.value))">
+          </label>
+          <label class="field">Duration (s)
+            <input type="number" min="1" step="1" value="${p.workTime !== undefined ? p.workTime : cdef.defaults.workTime}"
+              onchange="updateConsParam(${i}, 'workTime', parseFloat(this.value))">
+          </label>
+          <label class="field">Charges (-1 = Unlimited)
+            <input type="number" min="-1" step="1" value="${p.numConsumables !== undefined ? p.numConsumables : cdef.defaults.numConsumables}"
+              onchange="updateConsParam(${i}, 'numConsumables', parseInt(this.value, 10))">
+          </label>
+          ${extraHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function addConsumableSlot() {
+  if (CONS_SLOTS.length >= 5) return;
+  const used = new Set(CONS_SLOTS.map(s => s.type));
+  const next = CATALOG.consumableCatalog.find(c => !used.has(c.type));
+  if (!next) return;
+  CONS_SLOTS.push({ type: next.type, params: Object.assign({}, next.defaults) });
+  renderConsumables();
+}
+
+function removeConsumableSlot(idx) {
+  if (CONS_SLOTS.length <= 1) return;
+  CONS_SLOTS.splice(idx, 1);
+  renderConsumables();
+}
+
+function changeConsType(idx, newType) {
+  const cdef = consDef(newType);
+  if (!cdef) return;
+  CONS_SLOTS[idx] = { type: newType, params: Object.assign({}, cdef.defaults) };
+  renderConsumables();
+}
+
+function updateConsParam(idx, key, val) {
+  if (!CONS_SLOTS[idx] || isNaN(val)) return;
+  CONS_SLOTS[idx].params[key] = val;
+}
+
+function resetConsumablesToBase() {
+  const b = currentBase(); if (!b) return;
+  CONS_SLOTS = (b.defaultConsumables || []).slice(0, 5).map(c => ({
+    type: c.type, params: Object.assign({}, c.params),
+  }));
+  renderConsumables();
+}
+
+function startNewShip() {
+  EDIT_SHIP_ID = null;
+  el('edit-indicator').textContent = 'Creating new custom ship';
+  el('btn-install').textContent = 'Install Custom Ship to Game';
+  onBaseShipChanged();
+}
+
+function editCustomShip(shipId) {
+  const rec = CUSTOM_SHIPS.find(s => s.shipId === shipId);
+  if (!rec || !rec.spec) return;
+  const sp = rec.spec;
+  EDIT_SHIP_ID = shipId;
+  el('edit-indicator').textContent = 'Editing ' + rec.displayName + ' [' + rec.index + ']';
+  el('btn-install').textContent = 'Update Custom Ship in Game';
+  el('filter-nation').value = '';
+  el('filter-species').value = '';
+  el('filter-search').value = '';
+  renderBaseOptions(false);
+  el('base-ship').value = sp.baseSid;
+  onBaseShipChanged();
+  el('display-name').value = sp.displayName;
+  el('description').value = sp.description || '';
+  el('level').value = sp.level;
+  el('coal-price').value = sp.coalPrice;
+  el('gold-price').value = sp.goldPrice;
+  el('hull-hp').value = sp.hp;
+  el('hull-speed').value = sp.speed;
+  el('hull-turn').value = sp.turn;
+  el('hull-rudder').value = sp.rudder;
+  el('hull-conceal-ship').value = sp.concealShip;
+  el('hull-conceal-plane').value = sp.concealPlane;
+  if (sp.mainSlots) sp.mainSlots.forEach((m, i) => {
+    if (el('main-slot-' + i)) el('main-slot-' + i).value = m.donorKey;
+    if (el('main-rot-' + i) && m.rotSpeed) el('main-rot-' + i).value = m.rotSpeed;
+  });
+  if (sp.guns) {
+    el('gun-delay').value = sp.guns.delay;
+    el('gun-range').value = sp.guns.distanceKm;
+    el('gun-sigma').value = sp.guns.sigma;
+    el('gun-rot').value = sp.guns.rotSpeed;
+    if (sp.guns.heDonorId) el('he-donor').value = sp.guns.heDonorId;
+    if (sp.guns.apDonorId) el('ap-donor').value = sp.guns.apDonorId;
+    el('he-dmg').value = sp.guns.heDamage;
+    el('he-spd').value = sp.guns.heSpeed;
+    el('he-fire').value = sp.guns.heFire;
+    el('he-pen').value = sp.guns.hePen;
+    el('ap-dmg').value = sp.guns.apDamage;
+    el('ap-spd').value = sp.guns.apSpeed;
+    el('ap-krupp').value = sp.guns.apKrupp;
+  }
+  if (sp.torpSlots) sp.torpSlots.forEach((t, i) => { if (el('torp-slot-' + i)) el('torp-slot-' + i).value = t.donorKey; });
+  if (sp.torpedoes) {
+    el('torp-delay').value = sp.torpedoes.delay;
+    el('torp-speed').value = sp.torpedoes.speed;
+    el('torp-range').value = sp.torpedoes.rangeKm;
+    el('torp-dmg').value = sp.torpedoes.damage;
+    el('torp-arming').value = sp.torpedoes.arming;
+    el('torp-narrow').value = sp.torpedoes.narrowArc;
+    el('torp-wide').value = sp.torpedoes.wideArc;
+  }
+  if (sp.secSlots) sp.secSlots.forEach((s, i) => { if (el('sec-slot-' + i)) el('sec-slot-' + i).value = s.donorKey || ''; });
+  if (sp.secondaries) {
+    el('sec-delay').value = sp.secondaries.delay;
+    el('sec-range').value = sp.secondaries.distanceKm;
+    el('sec-dmg').value = sp.secondaries.alphaDamage;
+    el('sec-spd').value = sp.secondaries.bulletSpeed;
+    el('sec-fire').value = sp.secondaries.burnProb;
+  }
+  if (sp.consumables && sp.consumables.length) {
+    CONS_SLOTS = sp.consumables.slice(0, 5).map(c => ({
+      type: c.type, params: Object.assign({}, c.params),
+    }));
+    renderConsumables();
+  }
+}
+
+function collectSpec() {
+  const b = currentBase();
+  const heOpt = el('he-donor').selectedOptions[0];
+  const apOpt = el('ap-donor').selectedOptions[0];
+  const spec = {
+    editShipId: EDIT_SHIP_ID,
+    baseSid: b.sid,
+    displayName: el('display-name').value.trim(),
+    description: el('description').value.trim(),
+    level: parseInt(el('level').value, 10),
+    coalPrice: parseInt(el('coal-price').value, 10),
+    goldPrice: parseInt(el('gold-price').value, 10),
+    hp: parseInt(el('hull-hp').value, 10),
+    speed: parseFloat(el('hull-speed').value),
+    turn: parseFloat(el('hull-turn').value),
+    rudder: parseFloat(el('hull-rudder').value),
+    concealShip: parseFloat(el('hull-conceal-ship').value),
+    concealPlane: parseFloat(el('hull-conceal-plane').value),
+    mainSlots: b.mainSlots.map((_, i) => ({
+      donorKey: el('main-slot-' + i).value,
+      rotSpeed: parseFloat(el('main-rot-' + i).value),
+    })),
+    guns: {
+      delay: parseFloat(el('gun-delay').value),
+      distanceKm: parseFloat(el('gun-range').value),
+      sigma: parseFloat(el('gun-sigma').value),
+      rotSpeed: parseFloat(el('gun-rot').value),
+      heDonorId: heOpt ? parseInt(heOpt.value, 10) : null,
+      heTemplate: heOpt ? heOpt.dataset.tpl : null,
+      heDamage: parseFloat(el('he-dmg').value),
+      heSpeed: parseFloat(el('he-spd').value),
+      heFire: parseFloat(el('he-fire').value),
+      hePen: parseFloat(el('he-pen').value),
+      apDonorId: apOpt ? parseInt(apOpt.value, 10) : null,
+      apTemplate: apOpt ? apOpt.dataset.tpl : null,
+      apDamage: parseFloat(el('ap-dmg').value),
+      apSpeed: parseFloat(el('ap-spd').value),
+      apKrupp: parseFloat(el('ap-krupp').value),
+    },
+    torpSlots: b.torpSlots.map((_, i) => ({ donorKey: el('torp-slot-' + i).value })),
+    torpedoes: b.torpSlots.length ? {
+      delay: parseFloat(el('torp-delay').value),
+      speed: parseFloat(el('torp-speed').value),
+      rangeKm: parseFloat(el('torp-range').value),
+      damage: parseInt(el('torp-dmg').value, 10),
+      arming: parseFloat(el('torp-arming').value),
+      narrowArc: parseFloat(el('torp-narrow').value),
+      wideArc: parseFloat(el('torp-wide').value),
+    } : null,
+    secSlots: b.secSlots.map((_, i) => ({ donorKey: el('sec-slot-' + i).value || null })),
+    secondaries: b.secSlots.length ? {
+      delay: parseFloat(el('sec-delay').value),
+      distanceKm: parseFloat(el('sec-range').value),
+      alphaDamage: parseFloat(el('sec-dmg').value),
+      bulletSpeed: parseFloat(el('sec-spd').value),
+      burnProb: parseFloat(el('sec-fire').value),
+    } : null,
+    consumables: CONS_SLOTS.slice(0, 5).map(c => ({
+      type: c.type,
+      params: Object.assign({}, c.params),
+    })),
+  };
+  return spec;
+}
+
+async function installShip() {
+  const btn = el('btn-install');
+  const log = el('result-log');
+  btn.disabled = true;
+  el('footer-status').textContent = 'Installing, backing up, and running battle verification...';
+  log.className = 'logbox show';
+  log.textContent = 'Working...';
+  try {
+    const spec = collectSpec();
+    const res = await api('/api/install', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(spec)
+    });
+    log.className = 'logbox show ok';
+    const warnText = (res.warnings && res.warnings.length)
+      ? ('\nSafety Adjustments:\n- ' + res.warnings.join('\n- ') + '\n') : '';
+    log.textContent = 'SUCCESS! Installed ' + res.displayName + ' [' + res.index + ', ID ' + res.shipId + ']\n'
+      + 'Armory Offer #' + res.offerId + ' + Premium Shop ready!\n'
+      + 'Backup: ' + res.backup + '\n'
+      + warnText + '\n'
+      + 'Verification Output:\n' + res.verifyLog;
+    el('footer-status').textContent = 'Installed ' + res.displayName + ' [' + res.index + '] — start game and press F9 to buy!';
+    EDIT_SHIP_ID = null;
+    await refreshAll();
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'FAILED (changes rolled back):\n' + e.message;
+    el('footer-status').textContent = 'Install failed (no game files corrupted).';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteCustomShip(shipId, name) {
+  if (!confirm('Uninstall custom ship "' + name + '"? (Automatic backup will be created first.)')) return;
+  const log = el('result-log');
+  log.className = 'logbox show';
+  log.textContent = 'Uninstalling ' + name + '...';
+  try {
+    const res = await api('/api/delete', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({shipId})
+    });
+    log.className = 'logbox show ok';
+    log.textContent = 'Uninstalled ' + res.deleted + ' cleanly.\nBackup: ' + res.backup;
+    if (EDIT_SHIP_ID === shipId) startNewShip();
+    await refreshAll();
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Uninstall failed:\n' + e.message;
+  }
+}
+
+refreshAll();
+</script>
+</body>
+</html>
