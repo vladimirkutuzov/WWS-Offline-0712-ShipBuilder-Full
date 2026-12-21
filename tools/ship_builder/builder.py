@@ -1159,6 +1159,23 @@ def install_custom_ship(spec):
         if has_sec and base['atbaComp'] and 'A_CustomATBA' in ship_components and base['atbaComp'] not in remove_list:
             remove_list.append(base['atbaComp'])
 
+        # Client App::initPersonality parity check: verify every component referenced in
+        # ShipUpgradeInfo actually exists on the resulting ship record!
+        stock_comps = base.get('stockComponents') or []
+        if stock_comps:
+            avail_comps = (set(stock_comps) - set(remove_list)) | set(ship_components.keys())
+            missing_refs = []
+            for mod_name, mod_cfg in sui_set.items():
+                if not isinstance(mod_cfg, dict):
+                    continue
+                mcomps = (mod_cfg.get('$set') or {}).get('components') or {}
+                for slot_type, comp_names in mcomps.items():
+                    for cname in (comp_names or ()):
+                        if cname not in avail_comps:
+                            missing_refs.append('%s/%s (in %s)' % (slot_type, cname, mod_name))
+            if missing_refs:
+                raise RuntimeError('Client ShipUpgradeInfo component validation failed: ' + ', '.join(missing_refs))
+
         recs[ship_rec_name] = {
             '$template': base['name'],
             '$remove': sorted(set(remove_list)),

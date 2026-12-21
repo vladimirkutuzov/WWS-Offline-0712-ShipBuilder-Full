@@ -483,12 +483,29 @@ def load_catalog():
             eu = upgrades.get(eng_mod['name'], {}) if eng_mod else {}
             hcomps = hu.get('components', {})
             hull_comp_map = dict(hcomps)
-            art_list = au.get('components', {}).get('artillery') or hcomps.get('artillery') or []
+            # Populate exact fireControl & engine component names from SUO/ENG upgrades!
+            fc_list = list(su.get('components', {}).get('fireControl') or [])
+            eng_list = list(eu.get('components', {}).get('engine') or [])
+            if fc_list:
+                hull_comp_map['fireControl'] = fc_list
+            if eng_list:
+                hull_comp_map['engine'] = eng_list
+
+            # Intersect artillery/torpedo upgrade lists with top hull so multi-hull ships pick top-hull components
+            au_art = list(au.get('components', {}).get('artillery') or [])
+            hu_art = list(hcomps.get('artillery') or [])
+            art_inter = [c for c in au_art if c in hu_art]
+            art_list = art_inter or hu_art or au_art
             if art_list:
                 art_comp = art_list[0]
-            torp_list = tu.get('components', {}).get('torpedoes') or hcomps.get('torpedoes') or []
+
+            tu_torp = list(tu.get('components', {}).get('torpedoes') or [])
+            hu_torp = list(hcomps.get('torpedoes') or [])
+            torp_inter = [c for c in tu_torp if c in hu_torp]
+            torp_list = torp_inter or tu_torp or hu_torp
             if torp_list:
                 torp_comp = torp_list[0]
+
             atba_list = hcomps.get('atba') or []
             if atba_list:
                 atba_comp = atba_list[0]
@@ -500,20 +517,15 @@ def load_catalog():
             if atba_comp and atba_comp in client_ship.get('atba', {}):
                 sec_hp_list = client_ship['atba'][atba_comp]['mounts']
 
-            # Components to $remove (other artillery/torp/atba variants we replace)
-            keep_set = set()
-            for slot_k, slot_vals in hull_comp_map.items():
-                if slot_k not in ('artillery', 'torpedoes', 'atba'):
-                    keep_set.update(slot_vals)
-            for u in (su, eu):
-                for slot_vals in u.get('components', {}).values():
-                    keep_set.update(slot_vals)
+            # Components to $remove (all stock artillery/torp variants we replace)
             for ac in client_ship.get('artillery', {}).keys():
                 drop_comps.append(ac)
             for tc in client_ship.get('torpedoes', {}).keys():
                 if tc != torp_comp:
                     drop_comps.append(tc)
+            stock_comp_list = list(client_ship.get('components', []))
         else:
+            stock_comp_list = []
             ke = known_extra[sname]
             art_comp = ke['artillery']
             torp_comp = ke.get('torpedoes')
@@ -858,6 +870,7 @@ def load_catalog():
             'torpComp': torp_comp,
             'atbaComp': atba_comp,
             'hullCompMap': hull_comp_map,
+            'stockComponents': stock_comp_list,
             'dropComps': sorted(set(drop_comps)),
             'mainSlots': main_slots_out,
             'torpSlots': torp_slots_out,
