@@ -149,6 +149,210 @@ CONSUMABLE_CATALOG = [
         'defaults': {'reloadTime': 120.0, 'workTime': 90.0, 'numConsumables': 4},
         'extraFields': [],
     },
+    # Event consumables from GameParams.data / items.json (Halloween, Space Battle, Twilight Battle)
+    {
+        'type': 'pxy_crashCrew_h17',
+        'consumableType': 'crashCrew',
+        'isEvent': True,
+        'label': u'[活动/Event] 伤害控制小组 IV (Halloween DCP)',
+        'abilityName': 'PXY113_CrashCrewPremium',
+        'itemId': 4175600912,
+        'baseVariant': 'H2017_All',
+        'defaults': {'reloadTime': 30.0, 'workTime': 10.0, 'numConsumables': -1},
+        'extraFields': [],
+    },
+    {
+        'type': 'pxy_crashCrew_h18',
+        'consumableType': 'crashCrew',
+        'isEvent': True,
+        'label': u'[活动/Event] 维修小组 (Twilight DCP)',
+        'abilityName': 'PXY316_CrashCrew_PVP',
+        'itemId': 3962739984,
+        'baseVariant': 'H2018_PVP_Destroyers',
+        'defaults': {'reloadTime': 40.0, 'workTime': 10.0, 'numConsumables': -1},
+        'extraFields': [],
+    },
+    {
+        'type': 'pxy_regenCrew_h16',
+        'consumableType': 'regenCrew',
+        'isEvent': True,
+        'label': u'[活动/Event] 维修小组 IV (Halloween Repair 3%/s)',
+        'abilityName': 'PXY114_RegenCrewPremium',
+        'itemId': 4174552336,
+        'baseVariant': 'H2016',
+        'defaults': {'reloadTime': 30.0, 'workTime': 10.0, 'numConsumables': 2, 'regenerationHPSpeed': 0.03},
+        'extraFields': [
+            {'key': 'regenerationHPSpeed', 'label': u'Heal Rate (HP fraction/s, 0.03=3%/s)', 'min': 0.001, 'max': 0.5, 'step': 0.001},
+        ],
+    },
+    {
+        'type': 'pxy_speedBoosters_h17',
+        'consumableType': 'speedBoosters',
+        'isEvent': True,
+        'label': u'[活动/Event] 污式引擎增压 II (Halloween Speed +300%)',
+        'abilityName': 'PXY107_SpeedBoosterPremium',
+        'itemId': 4181892368,
+        'baseVariant': 'H2017_Kagero',
+        'defaults': {'reloadTime': 30.0, 'workTime': 80.0, 'numConsumables': 6, 'boostCoeff': 3.0},
+        'extraFields': [
+            {'key': 'boostCoeff', 'label': u'Speed Boost (3.0=+300%)', 'min': 0.01, 'max': 5.0, 'step': 0.05},
+        ],
+    },
+    {
+        'type': 'pxy_speedBoosters_h18',
+        'consumableType': 'speedBoosters',
+        'isEvent': True,
+        'label': u'[活动/Event] 无敌引擎强化器 (Twilight Speed +50%)',
+        'abilityName': 'PXY319_SpeedBooster_PVP',
+        'itemId': 3959594256,
+        'baseVariant': 'H2018_PVP',
+        'defaults': {'reloadTime': 60.0, 'workTime': 30.0, 'numConsumables': 4, 'boostCoeff': 0.5},
+        'extraFields': [
+            {'key': 'boostCoeff', 'label': u'Speed Boost (0.5=+50%)', 'min': 0.01, 'max': 5.0, 'step': 0.05},
+        ],
+    },
+    {
+        'type': 'pxy_smokeGenerator_h16',
+        'consumableType': 'smokeGenerator',
+        'isEvent': True,
+        'label': u'[活动/Event] 烟雾产生器 IV (Halloween Smoke)',
+        'abilityName': 'PXY112_SmokeGeneratorPremium',
+        'itemId': 4176649488,
+        'baseVariant': 'H2016',
+        'defaults': {'reloadTime': 135.0, 'workTime': 30.0, 'numConsumables': 3, 'lifeTime': 60.0, 'radius': 15.0},
+        'extraFields': [
+            {'key': 'lifeTime', 'label': u'Smoke Duration (s)', 'min': 5.0, 'max': 600.0, 'step': 5.0},
+            {'key': 'radius', 'label': u'Smoke Radius (units, 15=450m)', 'min': 5.0, 'max': 60.0, 'step': 1.0},
+        ],
+    },
+    {
+        'type': 'pxy_smokeGenerator_space',
+        'consumableType': 'smokeGenerator',
+        'isEvent': True,
+        'label': u'[活动/Event] 太空烟雾制造器 (Space Battle Smoke)',
+        'abilityName': 'PXY201_SmokeGenerator',
+        'itemId': 4083326224,
+        'baseVariant': 'Norma',
+        'smokeEffects': {
+            'spawnPointEffect': 'sfx/spawn_smoke_screen_point_APR.xml',
+            'livePointEffect': 'sfx/smoke_screen_point_APR.xml',
+        },
+        'defaults': {'reloadTime': 160.0, 'workTime': 15.0, 'numConsumables': 3, 'lifeTime': 113.0, 'radius': 20.0},
+        'extraFields': [
+            {'key': 'lifeTime', 'label': u'Smoke Duration (s)', 'min': 5.0, 'max': 600.0, 'step': 5.0},
+            {'key': 'radius', 'label': u'Smoke Radius (units, 20=600m)', 'min': 5.0, 'max': 60.0, 'step': 1.0},
+        ],
+    },
+    {
+        'type': 'pxy_smokeGenerator_h18',
+        'consumableType': 'smokeGenerator',
+        'isEvent': True,
+        'label': u'[活动/Event] 蒸汽烟雾生成器 (Twilight Smoke 1200m)',
+        'abilityName': 'PXY315_SmokeGenerator_PVP',
+        'itemId': 3963788560,
+        'baseVariant': 'H2018_PVP',
+        'smokeEffects': {
+            'spawnPointEffect': 'sfx/spawn_smoke_screen_point_H2018.xml',
+            'livePointEffect': 'sfx/smoke_screen_point_H2018.xml',
+        },
+        'defaults': {'reloadTime': 60.0, 'workTime': 60.0, 'numConsumables': 3, 'lifeTime': 10.0, 'radius': 40.0},
+        'extraFields': [
+            {'key': 'lifeTime', 'label': u'Smoke Duration (s)', 'min': 5.0, 'max': 600.0, 'step': 5.0},
+            {'key': 'radius', 'label': u'Smoke Radius (units, 40=1200m)', 'min': 5.0, 'max': 60.0, 'step': 1.0},
+        ],
+    },
+    {
+        'type': 'pxy_sonar_h18',
+        'consumableType': 'sonar',
+        'isEvent': True,
+        'label': u'[活动/Event] 水底搜索 III (Twilight Hydro 5km)',
+        'abilityName': 'PXY317_SonarSearch_PVP',
+        'itemId': 3961691408,
+        'baseVariant': 'H2018_PVP',
+        'defaults': {'reloadTime': 60.0, 'workTime': 60.0, 'numConsumables': 5, 'distShipKm': 5.0, 'distTorpedoKm': 5.0},
+        'extraFields': [
+            {'key': 'distShipKm', 'label': u'Ship Detect Range (km)', 'min': 1.0, 'max': 20.0, 'step': 0.5},
+            {'key': 'distTorpedoKm', 'label': u'Torpedo Detect Range (km)', 'min': 1.0, 'max': 15.0, 'step': 0.5},
+        ],
+    },
+    {
+        'type': 'pxy_rls_h17',
+        'consumableType': 'rls',
+        'isEvent': True,
+        'label': u'[活动/Event] 监视雷达 IV (Halloween Radar 15km)',
+        'abilityName': 'PXY110_RLSSearchPremium',
+        'itemId': 4178746640,
+        'baseVariant': 'H2017_Chapaev',
+        'defaults': {'reloadTime': 45.0, 'workTime': 45.0, 'numConsumables': -1, 'distShipKm': 15.0},
+        'extraFields': [
+            {'key': 'distShipKm', 'label': u'Radar Range (km)', 'min': 2.0, 'max': 25.0, 'step': 0.5},
+        ],
+    },
+    {
+        'type': 'pxy_rls_h18',
+        'consumableType': 'rls',
+        'isEvent': True,
+        'label': u'[活动/Event] 监视雷达 III (Twilight Radar 15km)',
+        'abilityName': 'PXY318_RLSSearch_PVP',
+        'itemId': 3960642832,
+        'baseVariant': 'H2018_PVP',
+        'defaults': {'reloadTime': 60.0, 'workTime': 20.0, 'numConsumables': 5, 'distShipKm': 15.0},
+        'extraFields': [
+            {'key': 'distShipKm', 'label': u'Radar Range (km)', 'min': 2.0, 'max': 25.0, 'step': 0.5},
+        ],
+    },
+    {
+        'type': 'pxy_artilleryBoosters_h17',
+        'consumableType': 'artilleryBoosters',
+        'isEvent': True,
+        'label': u'[活动/Event] 反转电荷 II (Halloween Reload 4×)',
+        'abilityName': 'PXY108_HolyWeaponPremium',
+        'itemId': 4180843792,
+        'baseVariant': 'H2017_Chapaev',
+        'defaults': {'reloadTime': 45.0, 'workTime': 30.0, 'numConsumables': 6, 'boostCoeff': 0.25},
+        'extraFields': [
+            {'key': 'boostCoeff', 'label': u'Reload Multiplier (0.25=4× RoF)', 'min': 0.1, 'max': 0.95, 'step': 0.05},
+        ],
+    },
+    {
+        'type': 'pxy_artilleryBoosters_h18',
+        'consumableType': 'artilleryBoosters',
+        'isEvent': True,
+        'label': u'[活动/Event] 恢复电荷 (Twilight Reload 4×)',
+        'abilityName': 'PXY302_HealShell_PVP',
+        'itemId': 3977420048,
+        'baseVariant': 'H2018_PVP',
+        'defaults': {'reloadTime': 20.0, 'workTime': 20.0, 'numConsumables': 6, 'boostCoeff': 0.25},
+        'extraFields': [
+            {'key': 'boostCoeff', 'label': u'Reload Multiplier (0.25=4× RoF)', 'min': 0.1, 'max': 0.95, 'step': 0.05},
+        ],
+    },
+    {
+        'type': 'pxy_torpedoReloader_h17',
+        'consumableType': 'torpedoReloader',
+        'isEvent': True,
+        'label': u'[活动/Event] 蒸汽式鱼雷推弹器 II (Halloween Torp 1s)',
+        'abilityName': 'PXY109_TorpedoReloaderPremium',
+        'itemId': 4179795216,
+        'baseVariant': 'H2017_Kagero',
+        'defaults': {'reloadTime': 90.0, 'workTime': 1.0, 'numConsumables': 4, 'torpedoReloadTime': 1.0},
+        'extraFields': [
+            {'key': 'torpedoReloadTime', 'label': u'Compressed Torp Reload (s)', 'min': 0.5, 'max': 60.0, 'step': 0.5},
+        ],
+    },
+    {
+        'type': 'pxy_torpedoReloader_h18',
+        'consumableType': 'torpedoReloader',
+        'isEvent': True,
+        'label': u'[活动/Event] 鱼雷推弹器 (Twilight Torp 5s)',
+        'abilityName': 'PXY320_TorpedoReloader_PVP',
+        'itemId': 3958545680,
+        'baseVariant': 'H2018_PVP',
+        'defaults': {'reloadTime': 120.0, 'workTime': 1.0, 'numConsumables': 3, 'torpedoReloadTime': 5.0},
+        'extraFields': [
+            {'key': 'torpedoReloadTime', 'label': u'Compressed Torp Reload (s)', 'min': 0.5, 'max': 60.0, 'step': 0.5},
+        ],
+    },
 ]
 CONSUMABLE_BY_TYPE = {c['type']: c for c in CONSUMABLE_CATALOG}
 
@@ -157,7 +361,17 @@ NATION_CODE = {
     'Italy': 'I', 'Japan': 'J', 'Russia': 'R', 'Commonwealth': 'U',
     'Pan_America': 'V', 'Poland': 'W', 'Pan_Asia': 'Z',
 }
-SPECIES_CODE = {'Battleship': 'B', 'Cruiser': 'C', 'Destroyer': 'D'}
+SPECIES_CODE = {'Battleship': 'B', 'Cruiser': 'C', 'Destroyer': 'D', 'AirCarrier': 'A'}
+
+TORPEDO_FORMATIONS = [
+    {'key': 'WideTorpedo', 'maxPlanes': 9, 'label': u'US Wide Fan / 美系宽扇面 (Max 9 planes)'},
+    {'key': 'JapTorpedoMove', 'maxPlanes': 8, 'label': u'IJN Converging / 日系收敛雷 (Max 8 planes)'},
+    {'key': 'JapTorpedoMoveKaga', 'maxPlanes': 8, 'label': u'Kaga 2-Wave / 加贺双波次雷 (Max 8 planes)'},
+    {'key': 'JapTorpedoMove_PVE', 'maxPlanes': 8, 'label': u'Tight Parallel / 密集平行雷 (Max 8 planes)'},
+    {'key': 'USTorpedoNewAttack', 'maxPlanes': 7, 'label': u'US Staggered / 美系交错雷 (Max 7 planes)'},
+    {'key': 'GrafTorpedoAttack', 'maxPlanes': 5, 'label': u'Graf Zeppelin / 齐柏林雷阵 (Max 5 planes)'},
+]
+TORPEDO_FORMATION_MAX = {f['key']: f['maxPlanes'] for f in TORPEDO_FORMATIONS}
 
 
 def index_to_id(index):
@@ -395,7 +609,7 @@ def load_catalog():
             full_dump = read_json(STOCK_DUMP_PATH)
         except Exception:
             full_dump = None
-    if not full_dump or int(full_dump.get('schema', 0)) < 2:
+    if not full_dump or int(full_dump.get('schema', 0)) < 3:
         try:
             import extract_stock_catalog
             extract_stock_catalog.extract_to_file(STOCK_DUMP_PATH)
@@ -896,14 +1110,436 @@ def load_catalog():
             },
         })
 
+    # Build CV catalog: baseCarriers, donorFighters, donorTorpBombers, donorDiveBombers, donorBombs, donorAirTorpedoes
+    arena_air = read_json(os.path.join(DATA, 'arena_air.json'))
+    arena_skills = read_json(os.path.join(DATA, 'arena_skills.json'))
+    skill_planes = arena_skills.get('planes', {})
+
+    def _loc_label(idx_str, fallback_name):
+        raw = mo.get(('IDS_' + idx_str).encode('utf-8')) or mo.get(('IDS_' + fallback_name).encode('utf-8'))
+        if raw:
+            try:
+                return raw.decode('utf-8', 'replace')
+            except Exception:
+                pass
+        parts = fallback_name.split('_', 1)
+        return parts[1].replace('_', ' ') if len(parts) > 1 else fallback_name
+
+    # Donor Bombs (HE & AP)
+    donor_bombs = []
+    bomb_by_name = {}
+    if full_dump:
+        for bname, brec in sorted(full_dump.get('bombs', {}).items()):
+            bid = str(brec.get('id', ''))
+            bb = battle.get('bombs', {}).get(bid)
+            if not bb:
+                continue
+            btype = str(bb.get('ammoType', brec.get('ammoType', 'HE')))
+            b_entry = {
+                'key': bname,
+                'id': int(brec['id']),
+                'index': brec['index'],
+                'name': bname,
+                'title': _loc_label(brec['index'], bname),
+                'nation': brec.get('nation', ''),
+                'ammoType': btype,
+                'alphaDamage': round(float(bb.get('alphaDamage', brec.get('alphaDamage', 5000.0))), 1),
+                'alphaPiercingHE': round(float(bb.get('alphaPiercingHE', brec.get('alphaPiercingHE', 0.0))), 1),
+                'burnProb': round(float(battle.get('projectiles', {}).get(bid, brec.get('burnProb', 0.0)) or 0.0), 3),
+                'bulletKrupp': round(float(bb.get('bulletKrupp', brec.get('bulletKrupp', 3.0))), 1),
+                'bulletDetonatorThreshold': round(float(bb.get('bulletDetonatorThreshold', brec.get('bulletDetonatorThreshold', 2.0))), 1),
+                'bulletSpeed': round(float(bb.get('bulletSpeed', 500.0)), 1),
+            }
+            donor_bombs.append(b_entry)
+            bomb_by_name[bname] = b_entry
+
+    # Donor Air Torpedoes + Donor Aircraft (Fighters, TorpBombers, DiveBombers)
+    donor_fighters = []
+    donor_torp_bombers = []
+    donor_dive_bombers = []
+    donor_air_torps = []
+    air_torp_by_name = {}
+    plane_by_id = {}
+    all_torps_dump = full_dump.get('torpedoes', {}) if full_dump else {}
+
+    if full_dump:
+        for pname, prec in sorted(full_dump.get('aircraft', {}).items()):
+            pid = str(prec.get('id', ''))
+            pb = battle.get('planes', {}).get(pid)
+            if not pb:
+                continue
+            sp = prec.get('species', '')
+            if sp not in ('Fighter', 'Bomber', 'Dive'):
+                continue
+            sk_info = skill_planes.get(pid, [prec.get('level', 1), prec.get('passiveAntiAirAura', 0.0)])
+            p_title = _loc_label(prec['index'], pname)
+            base_entry = {
+                'key': pname,
+                'id': int(prec['id']),
+                'index': prec['index'],
+                'name': pname,
+                'title': p_title,
+                'nation': prec.get('nation', ''),
+                'species': sp,
+                'level': int(prec.get('level', sk_info[0] or 1)),
+                'speedMove': round(float(pb.get('move', prec.get('speedMove', 150.0))), 1),
+                'speedLoaded': round(float(pb.get('loaded', prec.get('speedMoveWithBomb', 130.0))), 1),
+                'speedAttack': round(float(pb.get('attack', prec.get('speedAttack', 130.0))), 1),
+                'hp': int(round(float(pb.get('vitality', prec.get('vitalityTime', 15.0))) * 100.0)),
+                'vitality': round(float(pb.get('vitality', prec.get('vitalityTime', 15.0))), 2),
+                'serviceTime': round(float(pb.get('service', prec.get('prepareTime', 6.0))), 2),
+                'fuelTime': round(float(pb.get('fuel', prec.get('fuelTime', 180.0))), 1),
+                'visionShip': round(float(pb.get('visionShip', prec.get('visionToShip', 11.0))), 1),
+                'visionPlane': round(float(pb.get('visionPlane', prec.get('visionToPlane', 8.0))), 1),
+                'detectShip': round(float(pb.get('detectShip', prec.get('minVisibilityFactor', 8.0))), 1),
+                'detectPlane': round(float(pb.get('detectPlane', prec.get('minVisibilityFactorByPlane', 7.0))), 1),
+                'launchPrepareTime': float(prec.get('launchPrepareTime', 1.5)),
+                'launchDelayTime': float(prec.get('launchDelayTime', 0.7)),
+                'launchMeetingTime': float(prec.get('launchMeetingTime', 7.0)),
+                'flightHeight': float(prec.get('flightHeight', 20.0)),
+                'flightRadius': float(prec.get('flightRadius', 40.0)),
+                'speedSpinAround': float(prec.get('speedSpinAround', 60.0)),
+                'rearDps': round(float(sk_info[1] if len(sk_info) > 1 else prec.get('passiveAntiAirAura', 0.0)) * 100.0, 1),
+            }
+            if sp == 'Fighter':
+                base_entry.update({
+                    'dps': round(float(pb.get('aura', prec.get('activeAntiAirAura', 0.5))) * 100.0, 1),
+                    'ammo': round(float(pb.get('ammo', prec.get('aaAmmoAmount', 50.0))), 1),
+                    'strafeSpeed': round(float(pb.get('strafeSpeed', prec.get('stormingSpeed', 200.0))), 1),
+                    'strafeAura': round(float(pb.get('strafeAura', prec.get('stormingAuraCoeff', 10.0))), 2),
+                    'strafeCost': round(float(pb.get('strafeCost', prec.get('stormingAmmoSpendCoeff', 4.0))), 2),
+                    'strafeTime': round(float(pb.get('strafeTime', prec.get('stormingTime', 5.0))), 2),
+                })
+                donor_fighters.append(base_entry)
+            elif sp == 'Bomber':
+                tname = prec.get('bombName', '')
+                trec = all_torps_dump.get(tname)
+                tid = str(pb.get('item', trec['id'] if trec else 0))
+                if not tname and tid in torp_tpl_by_id:
+                    tname = torp_tpl_by_id[tid]
+                    trec = all_torps_dump.get(tname)
+                tdmg = int(round(float(pb.get('damage', 8500.0))))
+                tspd = round(float(pb.get('speed', trec.get('bulletSpeed', 35.0) if trec else 35.0)), 1)
+                trng = round(float(pb.get('range', trec.get('maxDist', 120.0) if trec else 120.0)) * 30.0 / 1000.0, 2)
+                tarm = round(float(pb.get('arming', trec.get('armingTime', 3.5) if trec else 3.5)), 2)
+                tflood = round(float(battle.get('floodProjectiles', {}).get(tid, trec.get('uwCritical', 0.5) if trec else 0.5) or 0.5), 3)
+                tvis = round(float(battle.get('torpedoVisibility', {}).get(tid, trec.get('visibilityFactor', 1.4) if trec else 1.4) or 1.4), 2)
+                tdep = round(float(battle.get('torpedoDepth', {}).get(tid, pb.get('depth', 0.14)) or 0.14), 2)
+                if tname and tname not in air_torp_by_name and trec:
+                    at_ent = {
+                        'key': tname,
+                        'id': int(trec['id']),
+                        'index': trec['index'],
+                        'name': tname,
+                        'title': _loc_label(trec['index'], tname),
+                        'nation': trec.get('nation', prec.get('nation', '')),
+                        'damage': tdmg,
+                        'speed': tspd,
+                        'rangeKm': trng,
+                        'armingTime': tarm,
+                        'floodProb': tflood,
+                        'visibilityKm': tvis,
+                        'depth': tdep,
+                    }
+                    air_torp_by_name[tname] = at_ent
+                    donor_air_torps.append(at_ent)
+                form_k = str(pb.get('formation', prec.get('formation', 'WideTorpedo')))
+                if form_k not in TORPEDO_FORMATION_MAX:
+                    form_k = 'WideTorpedo'
+                spr = pb.get('spread', [45.0, 26.0])
+                base_entry.update({
+                    'formation': form_k,
+                    'maxPlanes': TORPEDO_FORMATION_MAX[form_k],
+                    'spreadAuto': round(float(spr[0]), 1),
+                    'spreadManual': round(float(spr[1] if len(spr) > 1 else spr[0]), 1),
+                    'dropDist': round(float(pb.get('drop', prec.get('bombingAttackPointDistance', 35.0))), 1),
+                    'aimedDropDist': round(float(pb.get('aimedDrop', prec.get('bombingAttackPointDistanceGround', 37.0))), 1),
+                    'torpKey': tname,
+                    'torpDamage': tdmg,
+                    'torpSpeed': tspd,
+                    'torpRangeKm': trng,
+                    'torpArming': tarm,
+                    'torpFlood': tflood,
+                    'torpVisibilityKm': tvis,
+                    'torpDepth': tdep,
+                })
+                donor_torp_bombers.append(base_entry)
+            elif sp == 'Dive':
+                bname = prec.get('bombName', '')
+                bid = str(pb.get('item', 0))
+                bent = bomb_by_name.get(bname)
+                if not bent:
+                    for cand in donor_bombs:
+                        if str(cand['id']) == bid:
+                            bent = cand
+                            bname = cand['key']
+                            break
+                sc_auto = prec.get('bombSalvoCoef', [1.0, 1.0])
+                sc_man = prec.get('bombSalvoCoefGround', [0.6, 0.6])
+                sc_def = prec.get('bombSalvoCoefDefense', [1.5, 1.5])
+                base_entry.update({
+                    'salvoAuto': round(float(sc_auto[0] if isinstance(sc_auto, list) and sc_auto else 1.0), 2),
+                    'salvoManual': round(float(sc_man[0] if isinstance(sc_man, list) and sc_man else 0.6), 2),
+                    'salvoDefense': round(float(sc_def[0] if isinstance(sc_def, list) and sc_def else 1.5), 2),
+                    'bombFallTime': round(float(pb.get('delay', prec.get('bombFallingTime', 0.3))), 2),
+                    'bombKey': bname,
+                    'bombType': bent['ammoType'] if bent else 'HE',
+                    'bombDamage': bent['alphaDamage'] if bent else 7500.0,
+                    'bombPen': bent['alphaPiercingHE'] if bent else 80.0,
+                    'bombFire': bent['burnProb'] if bent else 1.2,
+                    'bombKrupp': bent['bulletKrupp'] if bent else 3.0,
+                    'bombFuse': bent['bulletDetonatorThreshold'] if bent else 2.0,
+                })
+                donor_dive_bombers.append(base_entry)
+            plane_by_id[pid] = base_entry
+
+    # Build baseCarriers
+    base_carriers = []
+    carriers_dump = full_dump.get('carriers', {}) if full_dump else {}
+    canon_sec_by_key = {}
+    for ds in donor_secs:
+        canon_sec_by_key[ds['key']] = ds
+    for sid, s in sorted(ships.items(), key=lambda kv: (kv[1].get('nation', ''), -kv[1].get('level', 0), kv[1].get('index', ''))):
+        if s.get('species') != 'AirCarrier':
+            continue
+        if s.get('nation') not in NATION_CODE or s.get('group') == 'demoWithoutStats':
+            continue
+        sname = s.get('name', '')
+        sidx = s.get('index', '')
+        if sid not in arena_air or sname not in carriers_dump:
+            continue
+        c_rec = carriers_dump[sname]
+        hull_mid, hull_mod = _pick_module(s, '_Hull')
+        eng_mid, eng_mod = _pick_module(s, '_Engine')
+        fc_mid, fc_mod = _pick_module(s, '_FlightControl')
+        f_mid, f_mod = _pick_module(s, '_Fighter')
+        tb_mid, tb_mod = _pick_module(s, '_TorpedoBomber')
+        db_mid, db_mod = _pick_module(s, '_DiveBomber')
+        if not (hull_mid and eng_mid and fc_mid and f_mid and tb_mid and db_mid):
+            continue
+        if hull_mid not in battle['armor'].get(sid, {}) or hull_mid not in battle['antiAir'].get(sid, {}):
+            continue
+        if sid not in arena['health'] or hull_mid not in arena['health'][sid]:
+            continue
+
+        title_raw = mo.get(('IDS_' + sidx).encode('utf-8'))
+        title = title_raw.decode('utf-8', 'replace') if title_raw else sname
+        hp = arena['health'][sid][hull_mid]
+        motion = arena['motion'][sid][hull_mid]
+        vis_info = battle['visibility'].get(sid, {}).get(hull_mid, {'ship': 13.0, 'plane': 10.0})
+
+        upgs = c_rec.get('upgrades', {})
+        hull_u = upgs.get(hull_mod['name'], {}).get('components', {})
+        eng_u = upgs.get(eng_mod['name'], {}).get('components', {})
+        fc_u = upgs.get(fc_mod['name'], {}).get('components', {})
+        f_u = upgs.get(f_mod['name'], {}).get('components', {})
+        tb_u = upgs.get(tb_mod['name'], {}).get('components', {})
+        db_u = upgs.get(db_mod['name'], {}).get('components', {})
+
+        hull_comp_map = {}
+        for slot_k in ('hull', 'airDefense', 'directors', 'finders', 'radars', 'airArmament'):
+            vals = hull_u.get(slot_k, [])
+            if vals:
+                hull_comp_map[slot_k] = vals[0]
+        if eng_u.get('engine'):
+            hull_comp_map['engine'] = eng_u['engine'][0]
+
+        atba_comp = hull_u['atba'][0] if hull_u.get('atba') else None
+        fc_comp = fc_u['flightControl'][0] if fc_u.get('flightControl') else 'A1_FlightControl'
+        air_arm_comp = hull_comp_map.get('airArmament', 'A_AirArmament')
+        f_comp = f_u['fighter'][0] if f_u.get('fighter') else None
+        tb_comp = tb_u['torpedoBomber'][0] if tb_u.get('torpedoBomber') else None
+        db_comp = db_u['diveBomber'][0] if db_u.get('diveBomber') else None
+        if not (f_comp and tb_comp and db_comp):
+            continue
+
+        # Collect secondary slots on this CV hull
+        sec_slots_out = []
+        atba_dump = c_rec.get('atba', {}).get(atba_comp) if atba_comp else None
+        sec_battle = battle.get('secondaries', {}).get(sid, {}).get(hull_mid) or []
+        if atba_dump and atba_dump.get('mounts'):
+            sb0 = sec_battle[0] if sec_battle else {'barrels': 2, 'delay': 5.0, 'distance': 166.7, 'power': 600, 'ammo': []}
+            sa0 = sb0.get('ammo', [])
+            sa_id = str(sa0[0][0]) if sa0 else None
+            sa_sh = battle['shells'].get(sa_id) if sa_id else None
+            seen_cv_sec_sig = {}
+            for si, sec_m in enumerate(atba_dump['mounts']):
+                hp_name = sec_m['hp']
+                sb = sec_battle[si] if si < len(sec_battle) else sb0
+                cal = int(round(sec_m.get('barrelDiameter', 0.127) * 1000))
+                bar = int(sec_m.get('numBarrels', sb.get('barrels', 2)))
+                dly = round(float(sb.get('delay', 5.0)), 2)
+                dkm = round(float(sb.get('distance', 166.7)) * 30.0 / 1000.0, 2)
+                skey = '%s|%s|%s' % (sname, atba_comp, hp_name)
+                sig = (cal, bar, round(dly, 1))
+                if sig not in seen_cv_sec_sig:
+                    seen_cv_sec_sig[sig] = skey
+                    if skey not in canon_sec_by_key:
+                        ds_new = {
+                            'key': skey,
+                            'shipSid': sid,
+                            'shipName': sname,
+                            'shipIndex': sidx,
+                            'title': title,
+                            'nation': s['nation'],
+                            'level': int(s['level']),
+                            'comp': atba_comp,
+                            'hp': hp_name,
+                            'barrels': bar,
+                            'caliberMm': cal,
+                            'delay': dly,
+                            'distanceKm': dkm,
+                            'ammoId': int(sa_id) if sa_id else 0,
+                            'ammoType': sa_sh['ammoType'] if sa_sh else 'HE',
+                            'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
+                            'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
+                            'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                            'hasHitLocationATBA': bool(sec_m.get('hasHitLocationATBA', True)),
+                            'label': u'[T%d %s CV] %s — %dmm ×%d (%.1fs, %.1fkm)' % (
+                                int(s['level']), sidx, title, cal, bar, dly, dkm),
+                        }
+                        donor_secs.append(ds_new)
+                        canon_sec_by_key[skey] = ds_new
+                canon_skey = seen_cv_sec_sig[sig]
+                sec_slots_out.append({
+                    'index': si,
+                    'hp': hp_name,
+                    'barrels': bar,
+                    'delay': dly,
+                    'distanceKm': dkm,
+                    'power': int(sb.get('power', 600)),
+                    'caliberMm': cal,
+                    'ammoId': int(sa_id) if sa_id else 0,
+                    'ammoType': sa_sh['ammoType'] if sa_sh else 'HE',
+                    'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
+                    'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
+                    'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                    'horizSector': list(sec_m.get('horizSector', [-150.0, 150.0])),
+                    'deadZone': list(sec_m.get('deadZone', [])),
+                    'position': list(sec_m.get('position', [float(si + 1), 1.0])),
+                    'hasHitLocationATBA': bool(sec_m.get('hasHitLocationATBA', True)),
+                    'donorKey': canon_skey,
+                })
+
+        # Default deck & aircraft from arena_air.json
+        aa_ent = arena_air[sid]
+        deck_cap, launch_delay = aa_ent['decks'].get(hull_mid, [60, 0])
+        roster, _weights = aa_ent['groups'].get(fc_mid, ([['Fighter', 4], ['Bomber', 4], ['Dive', 4]], {'Fighter': 1, 'Bomber': 1, 'Dive': 1}))
+        n_f = sum(1 for k, _ in roster if k == 'Fighter')
+        n_tb = sum(1 for k, _ in roster if k == 'Bomber')
+        n_db = sum(1 for k, _ in roster if k == 'Dive')
+        f_sz = next((c for k, c in roster if k == 'Fighter'), 4)
+        tb_sz = next((c for k, c in roster if k == 'Bomber'), 4)
+        db_sz = next((c for k, c in roster if k == 'Dive'), 4)
+
+        f_pid = str(aa_ent['icons'][f_mid][1]) if f_mid in aa_ent['icons'] else ''
+        tb_pid = str(aa_ent['icons'][tb_mid][1]) if tb_mid in aa_ent['icons'] else ''
+        db_pid = str(aa_ent['icons'][db_mid][1]) if db_mid in aa_ent['icons'] else ''
+        f_key = plane_by_id[f_pid]['key'] if f_pid in plane_by_id else (donor_fighters[0]['key'] if donor_fighters else '')
+        tb_key = plane_by_id[tb_pid]['key'] if tb_pid in plane_by_id else (donor_torp_bombers[0]['key'] if donor_torp_bombers else '')
+        db_key = plane_by_id[db_pid]['key'] if db_pid in plane_by_id else (donor_dive_bombers[0]['key'] if donor_dive_bombers else '')
+        ctrl_b = battle.get('control', {}).get(fc_mid, {'manual': True, 'service': 1.0})
+
+        # Default consumables for this CV
+        cv_cons = []
+        ab_specs = battle.get('abilities', {}).get(sid, {})
+        seen_ct = set()
+        for slot_opts in s.get('abilities', ()):
+            if not slot_opts or len(cv_cons) >= 5:
+                continue
+            sp0 = ab_specs.get(str(slot_opts[0]))
+            if not sp0:
+                continue
+            ct = sp0.get('consumableType')
+            if ct not in CONSUMABLE_BY_TYPE or ct in seen_ct:
+                continue
+            seen_ct.add(ct)
+            cdef = CONSUMABLE_BY_TYPE[ct]
+            cparams = {
+                'reloadTime': round(float(sp0.get('reloadTime', cdef['defaults']['reloadTime'])), 1),
+                'workTime': round(float(sp0.get('workTime', cdef['defaults']['workTime'])), 1),
+                'numConsumables': int(sp0.get('numConsumables', cdef['defaults']['numConsumables'])),
+            }
+            if ct == 'airDefenseDisp':
+                cparams['auraCoeff'] = round(float(sp0.get('auraCoeff', 3.0)), 2)
+            cv_cons.append({'type': ct, 'params': cparams})
+        if not cv_cons:
+            cv_cons.append({'type': 'crashCrew', 'params': dict(CONSUMABLE_BY_TYPE['crashCrew']['defaults'])})
+
+        keep_comps = set(hull_comp_map.values())
+        keep_comps.update(x for x in (atba_comp, fc_comp, air_arm_comp, f_comp, tb_comp, db_comp) if x)
+        all_stock_comps = list(c_rec.get('components', ()))
+        drop_cv_comps = sorted(set(c for c in all_stock_comps if c not in keep_comps and not c.startswith(('AI', 'Camera', 'DockCamera', 'defaultCrew', 'peculiarity'))))
+
+        base_carriers.append({
+            'sid': sid,
+            'index': sidx,
+            'name': sname,
+            'title': title,
+            'nation': s['nation'],
+            'species': 'AirCarrier',
+            'level': int(s['level']),
+            'hp': int(hp),
+            'speed': float(motion[0]),
+            'turn': float(motion[1]),
+            'rudder': float(motion[2]),
+            'concealShip': float(vis_info.get('ship', 13.0)),
+            'concealPlane': float(vis_info.get('plane', 10.0)),
+            'hangarCapacity': int(deck_cap),
+            'launchDelay': float(launch_delay),
+            'hullMid': hull_mid,
+            'hullModName': hull_mod['name'],
+            'engMid': eng_mid,
+            'engModName': eng_mod['name'],
+            'fcMid': fc_mid,
+            'fcModName': fc_mod['name'],
+            'fMid': f_mid,
+            'fModName': f_mod['name'],
+            'tbMid': tb_mid,
+            'tbModName': tb_mod['name'],
+            'dbMid': db_mid,
+            'dbModName': db_mod['name'],
+            'hullCompMap': hull_comp_map,
+            'atbaComp': atba_comp,
+            'fcComp': fc_comp,
+            'airArmComp': air_arm_comp,
+            'fComp': f_comp,
+            'tbComp': tb_comp,
+            'dbComp': db_comp,
+            'allUpgradeNames': sorted(upgs.keys()),
+            'dropComps': drop_cv_comps,
+            'secSlots': sec_slots_out,
+            'defaultConsumables': cv_cons,
+            'defaultDeck': {
+                'fighters': int(n_f),
+                'bombers': int(n_tb),
+                'dives': int(n_db),
+                'fighterSize': int(f_sz),
+                'bomberSize': int(tb_sz),
+                'diveSize': int(db_sz),
+                'fighterKey': f_key,
+                'bomberKey': tb_key,
+                'diveKey': db_key,
+                'serviceFactor': round(float(ctrl_b.get('service', 1.0)), 2),
+                'manualDrop': bool(ctrl_b.get('manual', True)),
+            },
+        })
+
     return {
         'mode': 'full' if full_dump else 'bootstrap',
         'totalStockSurface': sum(1 for v in ships.values() if v.get('species') in ('Destroyer', 'Cruiser', 'Battleship')),
         'baseShips': base_ships,
+        'baseCarriers': base_carriers,
         'donorMainTurrets': sorted(donor_main, key=lambda x: (-x['caliberMm'], -x['barrels'], x['title'])),
         'donorTorpedoes': sorted(donor_torps, key=lambda x: (-x['damage'], -x['rangeKm'], x['title'])),
         'donorSecondaries': sorted(donor_secs, key=lambda x: (-x['caliberMm'], -x['barrels'], x['title'])),
         'donorShellsHE': sorted(donor_shells_he, key=lambda x: (-x['caliberMm'], -x['alphaDamage'])),
         'donorShellsAP': sorted(donor_shells_ap, key=lambda x: (-x['caliberMm'], -x['alphaDamage'])),
+        'donorFighters': sorted(donor_fighters, key=lambda x: (-x['level'], -x['speedMove'], x['title'])),
+        'donorTorpBombers': sorted(donor_torp_bombers, key=lambda x: (-x['level'], -x['torpDamage'], x['title'])),
+        'donorDiveBombers': sorted(donor_dive_bombers, key=lambda x: (-x['level'], -x['bombDamage'], x['title'])),
+        'donorBombs': sorted(donor_bombs, key=lambda x: (x['ammoType'], -x['alphaDamage'], x['title'])),
+        'donorAirTorpedoes': sorted(donor_air_torps, key=lambda x: (-x['damage'], -x['speed'], x['title'])),
+        'torpedoFormations': TORPEDO_FORMATIONS,
         'consumableCatalog': CONSUMABLE_CATALOG,
     }

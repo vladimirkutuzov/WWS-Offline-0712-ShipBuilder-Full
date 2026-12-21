@@ -107,6 +107,11 @@
     background: #0e1828; border-top: 1px solid var(--border);
     padding: 10px 24px; display: flex; justify-content: space-between; align-items: center;
   }
+  .mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .mode-tab { flex: 1; padding: 10px 14px; font-size: 14px; font-weight: 700; border-radius: 8px; border: 1px solid #2e4260; background: #141d2a; color: #9db0c9; cursor: pointer; }
+  .mode-tab.active { background: #1e426e; border-color: #4f94d4; color: #fff; }
+  .mode-tab.cv.active { background: #463218; border-color: #d6b26e; color: #ffe5a8; }
+  .cv-only { display: none; }
 </style>
 </head>
 <body>
@@ -127,15 +132,20 @@
     </div>
     <div id="custom-ships-list" class="muted">Loading...</div>
     <div class="subpanel" style="margin-top:16px;">
-      <h4>Full 358-Ship Extractor</h4>
+      <h4>Full GameParams Extractor</h4>
       <div class="muted" id="dump-note">Checking...</div>
     </div>
   </aside>
 
   <main>
+    <div class="mode-tabs">
+      <button id="tab-surface" class="mode-tab active" onclick="setBuilderMode('surface')">⚓ Surface Ship Builder (DD / CA / BB)</button>
+      <button id="tab-carrier" class="mode-tab cv" onclick="setBuilderMode('carrier')">✈ Aircraft Carrier (CV) Builder</button>
+    </div>
+
     <section class="card">
       <h3>
-        <span>1. Base Ship &amp; Hull</span>
+        <span id="sec1-title">1. Base Ship &amp; Hull</span>
         <span id="edit-indicator" class="muted">Creating new custom ship</span>
       </h3>
       <div class="toolbar">
@@ -189,10 +199,13 @@
         <label class="field">Air Detect (km)
           <input id="hull-conceal-plane" type="number" min="1" step="0.1">
         </label>
+        <label class="field cv-only" id="field-aa-mult">AA DPS Multiplier (1.0=stock)
+          <input id="hull-aa-mult" type="number" min="0.1" max="50" step="0.1" value="1.0">
+        </label>
       </div>
     </section>
 
-    <section class="card">
+    <section class="card surface-only" id="main-card">
       <h3>
         <span>2. Main Battery (Swap Each Turret One by One)</span>
         <div style="display:flex;gap:6px;">
@@ -274,7 +287,7 @@
       </div>
     </section>
 
-    <section class="card" id="torp-card">
+    <section class="card surface-only" id="torp-card">
       <h3>
         <span>3. Torpedo Tubes (Swap Each Launcher One by One)</span>
         <div style="display:flex;gap:6px;">
@@ -316,8 +329,11 @@
 
     <section class="card" id="sec-card">
       <h3>
-        <span>4. Secondary Guns (Swap Each Mount One by One)</span>
-        <div style="display:flex;gap:6px;">
+        <span id="sec-card-title">4. Secondary Guns (Swap Each Mount One by One)</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <label class="cv-only" id="cv-sec-toggle-wrap" style="font-size:12px;color:#d6b26e;cursor:pointer;margin-right:6px;">
+            <input type="checkbox" id="cv-sec-enabled" checked onchange="toggleCvSecBody()"> Enable Secondaries
+          </label>
           <button class="sm" onclick="applySecSlot1ToAll()">Apply Mount #1 to All</button>
           <button class="sm gold" onclick="loadSecStatsFromSlot1()">Load Mount #1 Stock Stats</button>
         </div>
@@ -348,9 +364,287 @@
       </div>
     </section>
 
+    <!-- ===================== CV DECK & AIRCRAFT CONFIGURATOR ===================== -->
+    <section class="card cv-only" id="cv-deck-card">
+      <h3>
+        <span>3. Flight Control &amp; Deck Layout (Choose Deck First)</span>
+        <span id="cv-squad-badge" class="badge ok">Squadrons: 6 / 8</span>
+      </h3>
+      <div class="toolbar" style="margin-bottom:10px;">
+        <span class="muted" style="align-self:center;">Quick Presets:</span>
+        <button class="sm" onclick="applyDeckPreset(2,2,2,6,6,6)">2-2-2 Balanced (Midway)</button>
+        <button class="sm" onclick="applyDeckPreset(2,3,3,4,4,4)">2-3-3 Strike (Hakuryu)</button>
+        <button class="sm" onclick="applyDeckPreset(3,2,3,5,5,5)">3-2-3 Air Control</button>
+        <button class="sm gold" onclick="applyDeckPreset(0,4,4,4,6,6)">0-4-4 Pure Strike</button>
+        <button class="sm gold" onclick="applyDeckPreset(1,5,2,6,6,6)">1-5-2 Torp Swarm</button>
+        <button class="sm gold" onclick="applyDeckPreset(1,2,5,6,6,6)">1-2-5 Dive Swarm</button>
+      </div>
+      <div class="grid">
+        <label class="field">Fighter Groups (0-8)
+          <input id="cv-n-fighters" type="number" min="0" max="8" step="1" value="2" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Torpedo Bomber Groups (0-8)
+          <input id="cv-n-bombers" type="number" min="0" max="8" step="1" value="2" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Dive Bomber Groups (0-8)
+          <input id="cv-n-dives" type="number" min="0" max="8" step="1" value="2" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Planes / Fighter Squad (1-8)
+          <input id="cv-sz-fighter" type="number" min="1" max="8" step="1" value="6" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Planes / Torp Squad (1-9)
+          <input id="cv-sz-bomber" type="number" min="1" max="9" step="1" value="6" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Planes / Dive Squad (1-8)
+          <input id="cv-sz-dive" type="number" min="1" max="8" step="1" value="6" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Total Hangar Capacity
+          <input id="cv-hangar" type="number" min="10" max="999" step="5" value="116" oninput="updateCvDeckSummary()">
+        </label>
+        <label class="field">Servicing Time Multiplier (0.5=2× faster)
+          <input id="cv-svc-factor" type="number" min="0.1" max="3.0" step="0.05" value="1.0">
+        </label>
+        <label class="field">Deck Launch Delay (s)
+          <input id="cv-launch-delay" type="number" min="0" max="15" step="0.5" value="0">
+        </label>
+        <label class="field">Manual Drop (Alt-Attack)
+          <select id="cv-manual-drop">
+            <option value="1">Enabled (RTS Alt-Drop)</option>
+            <option value="0">Disabled (Auto-Drop Only)</option>
+          </select>
+        </label>
+      </div>
+      <div id="cv-deck-summary" class="muted" style="margin-top:8px;"></div>
+    </section>
+
+    <section class="card cv-only" id="cv-fighter-card">
+      <h3>
+        <span>4. Fighter Aircraft Configuration</span>
+        <div style="display:flex;gap:4px;">
+          <button class="sm" onclick="mulField('cv-f-spd', 1.5)">×1.5 Speed</button>
+          <button class="sm" onclick="mulField('cv-f-hp', 2)">×2 HP</button>
+          <button class="sm" onclick="mulField('cv-f-dps', 2)">×2 DPS</button>
+          <button class="sm gold" onclick="loadFighterPreset()">Reset to Donor Stock</button>
+        </div>
+      </h3>
+      <label class="field" style="margin-bottom:10px;">Donor Fighter Aircraft (Model &amp; Base Specs)
+        <select id="cv-f-donor" onchange="loadFighterPreset()"></select>
+      </label>
+      <div class="grid">
+        <label class="field">Cruise Speed (kt)
+          <input id="cv-f-spd" type="number" min="50" max="600" step="5">
+        </label>
+        <label class="field">Plane HP
+          <input id="cv-f-hp" type="number" min="100" max="50000" step="100">
+        </label>
+        <label class="field">Dogfight DPS / Plane
+          <input id="cv-f-dps" type="number" min="1" max="2000" step="5">
+        </label>
+        <label class="field">Ammo Pool
+          <input id="cv-f-ammo" type="number" min="5" max="2000" step="5">
+        </label>
+        <label class="field">Service Time (s / plane)
+          <input id="cv-f-svc" type="number" min="0.2" max="60" step="0.2">
+        </label>
+        <label class="field">Flight Fuel (s)
+          <input id="cv-f-fuel" type="number" min="30" max="1800" step="10">
+        </label>
+        <label class="field">Strafe Speed (kt)
+          <input id="cv-f-str-spd" type="number" min="60" max="800" step="10">
+        </label>
+        <label class="field">Strafe DPS Multiplier
+          <input id="cv-f-str-aura" type="number" min="1" max="100" step="1">
+        </label>
+        <label class="field">Strafe Ammo Cost / s
+          <input id="cv-f-str-cost" type="number" min="0.1" max="50" step="0.5">
+        </label>
+        <label class="field">Strafe Duration (s)
+          <input id="cv-f-str-time" type="number" min="0.5" max="30" step="0.5">
+        </label>
+        <label class="field">Ship Vision (km)
+          <input id="cv-f-vis-ship" type="number" min="3" max="30" step="0.5">
+        </label>
+        <label class="field">Plane Vision (km)
+          <input id="cv-f-vis-plane" type="number" min="3" max="25" step="0.5">
+        </label>
+        <label class="field">Detect by Ship (km)
+          <input id="cv-f-det-ship" type="number" min="1" max="20" step="0.5">
+        </label>
+        <label class="field">Detect by Plane (km)
+          <input id="cv-f-det-plane" type="number" min="1" max="20" step="0.5">
+        </label>
+      </div>
+    </section>
+
+    <section class="card cv-only" id="cv-tb-card">
+      <h3>
+        <span>5. Torpedo Bomber &amp; Air Torpedo Configuration</span>
+        <div style="display:flex;gap:4px;">
+          <button class="sm" onclick="mulField('cv-tb-spd', 1.5);mulField('cv-tb-spdl', 1.5)">×1.5 Speed</button>
+          <button class="sm" onclick="mulField('cv-tb-hp', 2)">×2 HP</button>
+          <button class="sm" onclick="mulField('cv-at-dmg', 2)">×2 Torp Dmg</button>
+          <button class="sm gold" onclick="loadTbPreset()">Reset to Donor Stock</button>
+        </div>
+      </h3>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <label class="field">Donor Torpedo Bomber Aircraft
+          <select id="cv-tb-donor" onchange="loadTbPreset()"></select>
+        </label>
+        <label class="field">Torpedo Drop Formation Pattern
+          <select id="cv-tb-form" onchange="updateCvDeckSummary()"></select>
+        </label>
+      </div>
+      <div class="grid" style="margin-bottom:10px;">
+        <label class="field">Unloaded Speed (kt)
+          <input id="cv-tb-spd" type="number" min="50" max="600" step="5">
+        </label>
+        <label class="field">Loaded / Attack Speed (kt)
+          <input id="cv-tb-spdl" type="number" min="50" max="600" step="5">
+        </label>
+        <label class="field">Plane HP
+          <input id="cv-tb-hp" type="number" min="100" max="50000" step="100">
+        </label>
+        <label class="field">Rear Gunner DPS / Plane
+          <input id="cv-tb-rear" type="number" min="0" max="1000" step="2">
+        </label>
+        <label class="field">Service Time (s / plane)
+          <input id="cv-tb-svc" type="number" min="0.2" max="60" step="0.2">
+        </label>
+        <label class="field">Flight Fuel (s)
+          <input id="cv-tb-fuel" type="number" min="30" max="1800" step="10">
+        </label>
+        <label class="field">Auto Drop Spread (lower=tighter)
+          <input id="cv-tb-spr-auto" type="number" min="1" max="120" step="1">
+        </label>
+        <label class="field">Manual Drop Spread (lower=tighter)
+          <input id="cv-tb-spr-man" type="number" min="1" max="120" step="1">
+        </label>
+        <label class="field">Auto Drop Distance (units)
+          <input id="cv-tb-drop" type="number" min="10" max="80" step="1">
+        </label>
+        <label class="field">Manual Drop Distance (units)
+          <input id="cv-tb-adrop" type="number" min="10" max="80" step="1">
+        </label>
+        <label class="field">Ship Vision (km)
+          <input id="cv-tb-vis-ship" type="number" min="3" max="30" step="0.5">
+        </label>
+        <label class="field">Detect by Ship (km)
+          <input id="cv-tb-det-ship" type="number" min="1" max="20" step="0.5">
+        </label>
+      </div>
+      <div class="subpanel">
+        <h4>Air-Dropped Torpedo Parameters</h4>
+        <label class="field" style="margin-bottom:8px;">Donor Air Torpedo Preset
+          <select id="cv-at-donor" onchange="loadAirTorpPreset()"></select>
+        </label>
+        <div class="grid">
+          <label class="field">Torpedo Max Damage
+            <input id="cv-at-dmg" type="number" min="500" max="200000" step="500">
+          </label>
+          <label class="field">Torpedo Speed (kt)
+            <input id="cv-at-spd" type="number" min="15" max="250" step="1">
+          </label>
+          <label class="field">Torpedo Range (km)
+            <input id="cv-at-rng" type="number" min="1" max="25" step="0.5">
+          </label>
+          <label class="field">Arming Time (s)
+            <input id="cv-at-arm" type="number" min="0.5" max="15" step="0.1">
+          </label>
+          <label class="field">Flooding Factor (0-3)
+            <input id="cv-at-flood" type="number" min="0" max="3" step="0.05">
+          </label>
+          <label class="field">Torpedo Detect (km)
+            <input id="cv-at-vis" type="number" min="0.3" max="5" step="0.1">
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card cv-only" id="cv-db-card">
+      <h3>
+        <span>6. Dive Bomber &amp; Bomb Configuration</span>
+        <div style="display:flex;gap:4px;">
+          <button class="sm" onclick="mulField('cv-db-spd', 1.5);mulField('cv-db-spdl', 1.5)">×1.5 Speed</button>
+          <button class="sm" onclick="mulField('cv-db-hp', 2)">×2 HP</button>
+          <button class="sm" onclick="mulField('cv-b-dmg', 2)">×2 Bomb Dmg</button>
+          <button class="sm gold" onclick="loadDbPreset()">Reset to Donor Stock</button>
+        </div>
+      </h3>
+      <label class="field" style="margin-bottom:10px;">Donor Dive Bomber Aircraft
+        <select id="cv-db-donor" onchange="loadDbPreset()"></select>
+      </label>
+      <div class="grid" style="margin-bottom:10px;">
+        <label class="field">Unloaded Speed (kt)
+          <input id="cv-db-spd" type="number" min="50" max="600" step="5">
+        </label>
+        <label class="field">Loaded / Attack Speed (kt)
+          <input id="cv-db-spdl" type="number" min="50" max="600" step="5">
+        </label>
+        <label class="field">Plane HP
+          <input id="cv-db-hp" type="number" min="100" max="50000" step="100">
+        </label>
+        <label class="field">Rear Gunner DPS / Plane
+          <input id="cv-db-rear" type="number" min="0" max="1000" step="2">
+        </label>
+        <label class="field">Service Time (s / plane)
+          <input id="cv-db-svc" type="number" min="0.2" max="60" step="0.2">
+        </label>
+        <label class="field">Flight Fuel (s)
+          <input id="cv-db-fuel" type="number" min="30" max="1800" step="10">
+        </label>
+        <label class="field">Auto Drop Ellipse Scale (0.3=laser)
+          <input id="cv-db-sc-auto" type="number" min="0.1" max="3.0" step="0.05">
+        </label>
+        <label class="field">Manual Drop Ellipse Scale (0.2=pinpoint)
+          <input id="cv-db-sc-man" type="number" min="0.1" max="3.0" step="0.05">
+        </label>
+        <label class="field">DFAA Disrupted Ellipse Scale
+          <input id="cv-db-sc-def" type="number" min="0.1" max="4.0" step="0.05">
+        </label>
+        <label class="field">Bomb Fall Time (s)
+          <input id="cv-db-fall" type="number" min="0.05" max="3.0" step="0.05">
+        </label>
+        <label class="field">Ship Vision (km)
+          <input id="cv-db-vis-ship" type="number" min="3" max="30" step="0.5">
+        </label>
+        <label class="field">Detect by Ship (km)
+          <input id="cv-db-det-ship" type="number" min="1" max="20" step="0.5">
+        </label>
+      </div>
+      <div class="subpanel">
+        <h4>Aerial Bomb Parameters (HE or AP)</h4>
+        <label class="field" style="margin-bottom:8px;">Donor Bomb Preset (HE / AP)
+          <select id="cv-b-donor" onchange="loadBombPreset()"></select>
+        </label>
+        <div class="grid">
+          <label class="field">Bomb Type
+            <select id="cv-b-type">
+              <option value="HE">HE (High Explosive)</option>
+              <option value="AP">AP (Armor Piercing)</option>
+            </select>
+          </label>
+          <label class="field">Bomb Max Damage
+            <input id="cv-b-dmg" type="number" min="500" max="200000" step="500">
+          </label>
+          <label class="field">HE Penetration (mm)
+            <input id="cv-b-pen" type="number" min="0" max="500" step="5">
+          </label>
+          <label class="field">HE Fire Chance (0-5)
+            <input id="cv-b-fire" type="number" min="0" max="5" step="0.05">
+          </label>
+          <label class="field">AP Krupp (Pen Power)
+            <input id="cv-b-krupp" type="number" min="1" max="5000" step="50">
+          </label>
+          <label class="field">AP Fuse Threshold (mm)
+            <input id="cv-b-fuse" type="number" min="1" max="200" step="1">
+          </label>
+        </div>
+      </div>
+    </section>
+
     <section class="card" id="cons-card">
       <h3>
-        <span>5. Consumables Configurator (<span id="cons-count">0</span> / 5 Slots, incl. 損管)</span>
+        <span id="cons-card-title">5. Consumables Configurator (<span id="cons-count">0</span> / 5 Slots, incl. 損管)</span>
         <div style="display:flex;gap:6px;">
           <button id="btn-add-cons" class="sm gold" onclick="addConsumableSlot()">+ Add Consumable</button>
           <button class="sm" onclick="resetConsumablesToBase()">Reset to Base Ship</button>
@@ -377,6 +671,44 @@ let CUSTOM_SHIPS = [];
 let STATUS = null;
 let EDIT_SHIP_ID = null;
 let CONS_SLOTS = [];
+let BUILDER_MODE = 'surface'; // 'surface' | 'carrier'
+
+function setBuilderMode(mode, skipReset) {
+  BUILDER_MODE = (mode === 'carrier') ? 'carrier' : 'surface';
+  const isCv = BUILDER_MODE === 'carrier';
+  el('tab-surface').className = 'mode-tab' + (isCv ? '' : ' active');
+  el('tab-carrier').className = 'mode-tab cv' + (isCv ? ' active' : '');
+  document.querySelectorAll('.surface-only').forEach(x => { x.style.display = isCv ? 'none' : ''; });
+  document.querySelectorAll('.cv-only').forEach(x => { x.style.display = isCv ? (x.tagName === 'LABEL' ? 'flex' : 'block') : 'none'; });
+  el('filter-species').style.display = isCv ? 'none' : '';
+  el('sec1-title').textContent = isCv ? '1. Base Carrier Hull & Stats' : '1. Base Ship & Hull';
+  el('sec-card-title').textContent = isCv ? '2. Secondary Guns (Swap Each Mount One by One)' : '4. Secondary Guns (Swap Each Mount One by One)';
+  el('cons-card-title').innerHTML = (isCv ? '7' : '5') + '. Consumables Configurator (<span id="cons-count">' + CONS_SLOTS.length + '</span> / 5 Slots, incl. 損管)';
+  if (!EDIT_SHIP_ID) {
+    el('edit-indicator').textContent = isCv ? 'Creating new custom Aircraft Carrier' : 'Creating new custom ship';
+    el('btn-install').textContent = isCv ? 'Install Custom Carrier to Game' : 'Install Custom Ship to Game';
+  }
+  if (CATALOG && !skipReset) {
+    populateNationFilter();
+    renderBaseOptions(false);
+  }
+}
+
+function toggleCvSecBody() {
+  const b = currentBase();
+  if (!b || !b.secSlots || !b.secSlots.length) return;
+  el('sec-body').style.display = el('cv-sec-enabled').checked ? 'block' : 'none';
+}
+
+function populateNationFilter() {
+  if (!CATALOG) return;
+  const pool = BUILDER_MODE === 'carrier' ? (CATALOG.baseCarriers || []) : (CATALOG.baseShips || []);
+  const nations = Array.from(new Set(pool.map(s => s.nation))).sort();
+  const fn = el('filter-nation');
+  const prevN = fn.value;
+  fn.innerHTML = '<option value="">All Nations</option>' + nations.map(n => '<option value="'+n+'">'+n+'</option>').join('');
+  if (nations.includes(prevN)) fn.value = prevN;
+}
 
 async function api(url, opts) {
   const res = await fetch(url, opts);
@@ -407,24 +739,37 @@ async function refreshAll() {
   const cb = el('badge-cat');
   if (cat.mode === 'full') {
     cb.className = 'badge ok';
-    cb.textContent = 'Full Catalog: ' + cat.baseShips.length + ' stock ships';
-    el('dump-note').textContent = 'Full GameParams catalog loaded (' + cat.baseShips.length + ' ships, ' + cat.donorMainTurrets.length + ' turrets, ' + cat.donorTorpedoes.length + ' torps, ' + cat.donorSecondaries.length + ' secondaries).';
+    cb.textContent = 'Full Catalog: ' + cat.baseShips.length + ' ships + ' + (cat.baseCarriers || []).length + ' CVs';
+    el('dump-note').textContent = 'Full GameParams catalog loaded (' + cat.baseShips.length + ' surface ships, ' + (cat.baseCarriers || []).length + ' CVs, ' + (cat.donorFighters || []).length + ' fighters, ' + (cat.donorTorpBombers || []).length + ' TB, ' + (cat.donorDiveBombers || []).length + ' DB, ' + cat.donorSecondaries.length + ' secondaries).';
   } else {
     cb.className = 'badge warn';
     cb.textContent = 'Bootstrap: ' + cat.baseShips.length + '/' + cat.totalStockSurface + ' ships';
     el('dump-note').innerHTML = 'Showing ' + cat.baseShips.length + ' flagship stock ships right now. Launch <b>Start-0712.cmd</b> once and StockCatalogDumper will automatically extract all <b>' + cat.totalStockSurface + '</b> stock ships &amp; weapons.';
   }
 
-  // Populate nations filter
-  const nations = Array.from(new Set(cat.baseShips.map(s => s.nation))).sort();
-  const fn = el('filter-nation');
-  const prevN = fn.value;
-  fn.innerHTML = '<option value="">All Nations</option>' + nations.map(n => '<option value="'+n+'">'+n+'</option>').join('');
-  fn.value = prevN;
+  populateNationFilter();
 
-  // Populate donor shells
+  // Populate donor shells & CV aircraft/weapons
   el('he-donor').innerHTML = cat.donorShellsHE.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
   el('ap-donor').innerHTML = cat.donorShellsAP.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
+  el('cv-f-donor').innerHTML = (cat.donorFighters || []).map(p =>
+    `<option value="${esc(p.key)}">[T${p.level} ${esc(p.nation)}] ${esc(p.title)} (${p.speedMove}kt · ${p.hp}HP · ${p.dps}DPS)</option>`
+  ).join('');
+  el('cv-tb-donor').innerHTML = (cat.donorTorpBombers || []).map(p =>
+    `<option value="${esc(p.key)}">[T${p.level} ${esc(p.nation)}] ${esc(p.title)} (${p.speedMove}/${p.speedLoaded}kt · ${p.hp}HP · ${p.torpDamage} dmg)</option>`
+  ).join('');
+  el('cv-db-donor').innerHTML = (cat.donorDiveBombers || []).map(p =>
+    `<option value="${esc(p.key)}">[T${p.level} ${esc(p.nation)}] ${esc(p.title)} (${p.speedMove}/${p.speedLoaded}kt · ${p.hp}HP · ${p.bombType} ${p.bombDamage})</option>`
+  ).join('');
+  el('cv-tb-form').innerHTML = (cat.torpedoFormations || []).map(f =>
+    `<option value="${esc(f.key)}">${esc(f.label)}</option>`
+  ).join('');
+  el('cv-at-donor').innerHTML = (cat.donorAirTorpedoes || []).map(t =>
+    `<option value="${esc(t.key)}">[${esc(t.nation)}] ${esc(t.title)} (${t.damage} dmg · ${t.speed}kt · ${t.rangeKm}km)</option>`
+  ).join('');
+  el('cv-b-donor').innerHTML = (cat.donorBombs || []).map(b =>
+    `<option value="${esc(b.key)}">[${b.ammoType} ${esc(b.nation)}] ${esc(b.title)} (${b.alphaDamage} dmg${b.ammoType==='HE' ? (' · pen '+b.alphaPiercingHE+'mm · fire '+b.burnProb) : (' · krupp '+b.bulletKrupp)})</option>`
+  ).join('');
 
   renderCustomShips();
   renderBaseOptions(true);
@@ -454,15 +799,18 @@ function renderBaseOptions(keepCurrent) {
   const n = el('filter-nation').value;
   const sp = el('filter-species').value;
   const q = el('filter-search').value.trim().toLowerCase();
-  const list = CATALOG.baseShips.filter(s =>
+  const isCv = BUILDER_MODE === 'carrier';
+  const pool = isCv ? (CATALOG.baseCarriers || []) : (CATALOG.baseShips || []);
+  const list = pool.filter(s =>
     (!n || s.nation === n) &&
-    (!sp || s.species === sp) &&
+    (isCv || !sp || s.species === sp) &&
     (!q || s.title.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.index.toLowerCase().includes(q))
   );
   const sel = el('base-ship');
   const prev = sel.value;
-  sel.innerHTML = list.map(s =>
-    `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} ${s.species} · ${s.mainSlots.length}G/${s.torpSlots.length}T/${s.secSlots.length}S)</option>`
+  sel.innerHTML = list.map(s => isCv
+    ? `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} CV · ${s.defaultDeck.fighters}-${s.defaultDeck.bombers}-${s.defaultDeck.dives} · Hangar ${s.hangarCapacity} · ${s.secSlots.length}S)</option>`
+    : `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} ${s.species} · ${s.mainSlots.length}G/${s.torpSlots.length}T/${s.secSlots.length}S)</option>`
   ).join('');
   if (keepCurrent && prev && list.some(s => s.sid === prev)) {
     sel.value = prev;
@@ -474,12 +822,141 @@ function renderBaseOptions(keepCurrent) {
 
 function currentBase() {
   const sid = el('base-ship').value;
-  return CATALOG.baseShips.find(s => s.sid === sid);
+  const pool = BUILDER_MODE === 'carrier' ? (CATALOG.baseCarriers || []) : (CATALOG.baseShips || []);
+  return pool.find(s => s.sid === sid);
+}
+
+function applyDeckPreset(nf, ntb, ndb, sf, stb, sdb) {
+  el('cv-n-fighters').value = nf;
+  el('cv-n-bombers').value = ntb;
+  el('cv-n-dives').value = ndb;
+  el('cv-sz-fighter').value = sf;
+  el('cv-sz-bomber').value = stb;
+  el('cv-sz-dive').value = sdb;
+  updateCvDeckSummary();
+}
+
+function updateCvDeckSummary() {
+  const nf = parseInt(el('cv-n-fighters').value || '0', 10) || 0;
+  const ntb = parseInt(el('cv-n-bombers').value || '0', 10) || 0;
+  const ndb = parseInt(el('cv-n-dives').value || '0', 10) || 0;
+  const sf = parseInt(el('cv-sz-fighter').value || '1', 10) || 1;
+  const stb = parseInt(el('cv-sz-bomber').value || '1', 10) || 1;
+  const sdb = parseInt(el('cv-sz-dive').value || '1', 10) || 1;
+  const cap = parseInt(el('cv-hangar').value || '60', 10) || 60;
+  const total = nf + ntb + ndb;
+  const wave = nf * sf + ntb * stb + ndb * sdb;
+  const b = el('cv-squad-badge');
+  b.textContent = 'Squadrons: ' + total + ' / 8 (' + nf + '-' + ntb + '-' + ndb + ')';
+  b.className = 'badge ' + (total >= 1 && total <= 8 ? 'ok' : 'err');
+  const formKey = el('cv-tb-form').value;
+  const formObj = (CATALOG && CATALOG.torpedoFormations || []).find(f => f.key === formKey);
+  const formWarn = (ntb > 0 && formObj && stb > formObj.maxPlanes)
+    ? (' · <span style="color:#ffd166;">Note: ' + formKey + ' max ' + formObj.maxPlanes + ' planes (will auto-switch to WideTorpedo on install)</span>') : '';
+  const capWarn = (cap < wave)
+    ? (' · <span style="color:#ff9494;">Hangar (' + cap + ') &lt; active wave (' + wave + '), will auto-raise to ' + wave + '</span>') : '';
+  el('cv-deck-summary').innerHTML =
+    'Active wave on deck: <b>' + wave + '</b> planes (' + (nf*sf) + ' F / ' + (ntb*stb) + ' TB / ' + (ndb*sdb) + ' DB) · Reserve pool: <b>' + Math.max(0, cap - wave) + '</b> planes' + formWarn + capWarn;
+  el('cv-fighter-card').style.opacity = nf > 0 ? '1' : '0.55';
+  el('cv-tb-card').style.opacity = ntb > 0 ? '1' : '0.55';
+  el('cv-db-card').style.opacity = ndb > 0 ? '1' : '0.55';
+}
+
+function loadFighterPreset() {
+  const p = (CATALOG.donorFighters || []).find(x => x.key === el('cv-f-donor').value);
+  if (!p) return;
+  el('cv-f-spd').value = p.speedMove;
+  el('cv-f-hp').value = p.hp;
+  el('cv-f-dps').value = p.dps;
+  el('cv-f-ammo').value = p.ammo;
+  el('cv-f-svc').value = p.serviceTime;
+  el('cv-f-fuel').value = p.fuelTime;
+  el('cv-f-str-spd').value = p.strafeSpeed;
+  el('cv-f-str-aura').value = p.strafeAura;
+  el('cv-f-str-cost').value = p.strafeCost;
+  el('cv-f-str-time').value = p.strafeTime;
+  el('cv-f-vis-ship').value = p.visionShip;
+  el('cv-f-vis-plane').value = p.visionPlane;
+  el('cv-f-det-ship').value = p.detectShip;
+  el('cv-f-det-plane').value = p.detectPlane;
+}
+
+function loadAirTorpPreset() {
+  const t = (CATALOG.donorAirTorpedoes || []).find(x => x.key === el('cv-at-donor').value);
+  if (!t) return;
+  el('cv-at-dmg').value = t.damage;
+  el('cv-at-spd').value = t.speed;
+  el('cv-at-rng').value = t.rangeKm;
+  el('cv-at-arm').value = t.armingTime;
+  el('cv-at-flood').value = t.floodProb;
+  el('cv-at-vis').value = t.visibilityKm;
+}
+
+function loadTbPreset() {
+  const p = (CATALOG.donorTorpBombers || []).find(x => x.key === el('cv-tb-donor').value);
+  if (!p) return;
+  el('cv-tb-spd').value = p.speedMove;
+  el('cv-tb-spdl').value = p.speedLoaded;
+  el('cv-tb-hp').value = p.hp;
+  el('cv-tb-rear').value = p.rearDps;
+  el('cv-tb-svc').value = p.serviceTime;
+  el('cv-tb-fuel').value = p.fuelTime;
+  el('cv-tb-form').value = p.formation;
+  el('cv-tb-spr-auto').value = p.spreadAuto;
+  el('cv-tb-spr-man').value = p.spreadManual;
+  el('cv-tb-drop').value = p.dropDist;
+  el('cv-tb-adrop').value = p.aimedDropDist;
+  el('cv-tb-vis-ship').value = p.visionShip;
+  el('cv-tb-det-ship').value = p.detectShip;
+  if (p.torpKey) el('cv-at-donor').value = p.torpKey;
+  el('cv-at-dmg').value = p.torpDamage;
+  el('cv-at-spd').value = p.torpSpeed;
+  el('cv-at-rng').value = p.torpRangeKm;
+  el('cv-at-arm').value = p.torpArming;
+  el('cv-at-flood').value = p.torpFlood;
+  el('cv-at-vis').value = p.torpVisibilityKm;
+  updateCvDeckSummary();
+}
+
+function loadBombPreset() {
+  const b = (CATALOG.donorBombs || []).find(x => x.key === el('cv-b-donor').value);
+  if (!b) return;
+  el('cv-b-type').value = b.ammoType;
+  el('cv-b-dmg').value = b.alphaDamage;
+  el('cv-b-pen').value = b.alphaPiercingHE;
+  el('cv-b-fire').value = b.burnProb;
+  el('cv-b-krupp').value = b.bulletKrupp;
+  el('cv-b-fuse').value = b.bulletDetonatorThreshold;
+}
+
+function loadDbPreset() {
+  const p = (CATALOG.donorDiveBombers || []).find(x => x.key === el('cv-db-donor').value);
+  if (!p) return;
+  el('cv-db-spd').value = p.speedMove;
+  el('cv-db-spdl').value = p.speedLoaded;
+  el('cv-db-hp').value = p.hp;
+  el('cv-db-rear').value = p.rearDps;
+  el('cv-db-svc').value = p.serviceTime;
+  el('cv-db-fuel').value = p.fuelTime;
+  el('cv-db-sc-auto').value = p.salvoAuto;
+  el('cv-db-sc-man').value = p.salvoManual;
+  el('cv-db-sc-def').value = p.salvoDefense;
+  el('cv-db-fall').value = p.bombFallTime;
+  el('cv-db-vis-ship').value = p.visionShip;
+  el('cv-db-det-ship').value = p.detectShip;
+  if (p.bombKey) el('cv-b-donor').value = p.bombKey;
+  el('cv-b-type').value = p.bombType;
+  el('cv-b-dmg').value = p.bombDamage;
+  el('cv-b-pen').value = p.bombPen;
+  el('cv-b-fire').value = p.bombFire;
+  el('cv-b-krupp').value = p.bombKrupp;
+  el('cv-b-fuse').value = p.bombFuse;
 }
 
 function onBaseShipChanged() {
   const b = currentBase();
   if (!b) return;
+  const isCv = BUILDER_MODE === 'carrier';
   if (!EDIT_SHIP_ID) {
     el('display-name').value = b.title + ' Custom';
     el('description').value = 'Custom ' + b.species + ' based on ' + b.title + '.';
@@ -491,7 +968,29 @@ function onBaseShipChanged() {
   el('hull-rudder').value = b.rudder;
   el('hull-conceal-ship').value = b.concealShip;
   el('hull-conceal-plane').value = b.concealPlane;
+  el('hull-aa-mult').value = 1.0;
 
+  if (isCv) {
+    const d = b.defaultDeck;
+    el('cv-n-fighters').value = d.fighters;
+    el('cv-n-bombers').value = d.bombers;
+    el('cv-n-dives').value = d.dives;
+    el('cv-sz-fighter').value = d.fighterSize;
+    el('cv-sz-bomber').value = d.bomberSize;
+    el('cv-sz-dive').value = d.diveSize;
+    el('cv-hangar').value = b.hangarCapacity;
+    el('cv-svc-factor').value = d.serviceFactor;
+    el('cv-launch-delay').value = b.launchDelay;
+    el('cv-manual-drop').value = d.manualDrop ? '1' : '0';
+    el('cv-f-donor').value = d.fighterKey;
+    loadFighterPreset();
+    el('cv-tb-donor').value = d.bomberKey;
+    loadTbPreset();
+    el('cv-db-donor').value = d.diveKey;
+    loadDbPreset();
+    el('cv-sec-enabled').checked = !!(b.secSlots && b.secSlots.length);
+    updateCvDeckSummary();
+  } else {
   // Main slots
   const mainOpts = CATALOG.donorMainTurrets.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
   el('main-slots-container').innerHTML = b.mainSlots.map((slot, i) => `
@@ -548,6 +1047,7 @@ function onBaseShipChanged() {
     el('torp-empty').style.display = 'block';
     el('torp-body').style.display = 'none';
   }
+  } // end surface-only branch
 
   // Secondary slots
   if (b.secSlots && b.secSlots.length) {
@@ -681,18 +1181,29 @@ function consDef(type) {
   return (CATALOG.consumableCatalog || []).find(c => c.type === type);
 }
 
+function consGameType(type) {
+  const c = consDef(type);
+  return c ? (c.consumableType || c.type) : type;
+}
+
 function renderConsumables() {
   const box = el('cons-slots-container');
   el('cons-count').textContent = String(CONS_SLOTS.length);
   el('btn-add-cons').disabled = CONS_SLOTS.length >= 5;
-  const usedTypes = new Set(CONS_SLOTS.map(s => s.type));
+  const usedGameTypes = new Set(CONS_SLOTS.map(s => consGameType(s.type)));
+  const stdList = (CATALOG.consumableCatalog || []).filter(c => !c.isEvent);
+  const evtList = (CATALOG.consumableCatalog || []).filter(c => c.isEvent);
   box.innerHTML = CONS_SLOTS.map((slot, i) => {
     const cdef = consDef(slot.type) || CATALOG.consumableCatalog[0];
-    const opts = CATALOG.consumableCatalog.map(c => {
-      const disabled = (c.type !== slot.type && usedTypes.has(c.type)) ? ' disabled' : '';
+    const slotGt = consGameType(slot.type);
+    const renderOpt = c => {
+      const cgt = c.consumableType || c.type;
+      const disabled = (cgt !== slotGt && usedGameTypes.has(cgt)) ? ' disabled' : '';
       const sel = (c.type === slot.type) ? ' selected' : '';
       return `<option value="${c.type}"${sel}${disabled}>${esc(c.label)}</option>`;
-    }).join('');
+    };
+    const opts = `<optgroup label="Standard Consumables">${stdList.map(renderOpt).join('')}</optgroup>` +
+      (evtList.length ? `<optgroup label="Event Consumables (Halloween / Space / Twilight)">${evtList.map(renderOpt).join('')}</optgroup>` : '');
     const p = slot.params || {};
     const extraHtml = (cdef.extraFields || []).map(f => {
       const val = (p[f.key] !== undefined) ? p[f.key] : cdef.defaults[f.key];
@@ -732,8 +1243,8 @@ function renderConsumables() {
 
 function addConsumableSlot() {
   if (CONS_SLOTS.length >= 5) return;
-  const used = new Set(CONS_SLOTS.map(s => s.type));
-  const next = CATALOG.consumableCatalog.find(c => !used.has(c.type));
+  const used = new Set(CONS_SLOTS.map(s => consGameType(s.type)));
+  const next = CATALOG.consumableCatalog.find(c => !used.has(c.consumableType || c.type));
   if (!next) return;
   CONS_SLOTS.push({ type: next.type, params: Object.assign({}, next.defaults) });
   renderConsumables();
@@ -767,8 +1278,9 @@ function resetConsumablesToBase() {
 
 function startNewShip() {
   EDIT_SHIP_ID = null;
-  el('edit-indicator').textContent = 'Creating new custom ship';
-  el('btn-install').textContent = 'Install Custom Ship to Game';
+  const isCv = BUILDER_MODE === 'carrier';
+  el('edit-indicator').textContent = isCv ? 'Creating new custom Aircraft Carrier' : 'Creating new custom ship';
+  el('btn-install').textContent = isCv ? 'Install Custom Carrier to Game' : 'Install Custom Ship to Game';
   onBaseShipChanged();
 }
 
@@ -776,9 +1288,12 @@ function editCustomShip(shipId) {
   const rec = CUSTOM_SHIPS.find(s => s.shipId === shipId);
   if (!rec || !rec.spec) return;
   const sp = rec.spec;
+  const isCv = rec.species === 'AirCarrier' || sp.shipKind === 'AirCarrier';
   EDIT_SHIP_ID = shipId;
+  setBuilderMode(isCv ? 'carrier' : 'surface', true);
   el('edit-indicator').textContent = 'Editing ' + rec.displayName + ' [' + rec.index + ']';
-  el('btn-install').textContent = 'Update Custom Ship in Game';
+  el('btn-install').textContent = isCv ? 'Update Custom Carrier in Game' : 'Update Custom Ship in Game';
+  populateNationFilter();
   el('filter-nation').value = '';
   el('filter-species').value = '';
   el('filter-search').value = '';
@@ -796,42 +1311,108 @@ function editCustomShip(shipId) {
   el('hull-rudder').value = sp.rudder;
   el('hull-conceal-ship').value = sp.concealShip;
   el('hull-conceal-plane').value = sp.concealPlane;
-  if (sp.mainSlots) sp.mainSlots.forEach((m, i) => {
-    if (el('main-slot-' + i)) el('main-slot-' + i).value = m.donorKey;
-    if (el('main-rot-' + i) && m.rotSpeed) el('main-rot-' + i).value = m.rotSpeed;
-  });
-  if (sp.guns) {
-    el('gun-delay').value = sp.guns.delay;
-    el('gun-range').value = sp.guns.distanceKm;
-    el('gun-sigma').value = sp.guns.sigma;
-    el('gun-rot').value = sp.guns.rotSpeed;
-    if (sp.guns.heDonorId) el('he-donor').value = sp.guns.heDonorId;
-    if (sp.guns.apDonorId) el('ap-donor').value = sp.guns.apDonorId;
-    el('he-dmg').value = sp.guns.heDamage;
-    el('he-spd').value = sp.guns.heSpeed;
-    el('he-fire').value = sp.guns.heFire;
-    el('he-pen').value = sp.guns.hePen;
-    el('ap-dmg').value = sp.guns.apDamage;
-    el('ap-spd').value = sp.guns.apSpeed;
-    el('ap-krupp').value = sp.guns.apKrupp;
-  }
-  if (sp.torpSlots) sp.torpSlots.forEach((t, i) => { if (el('torp-slot-' + i)) el('torp-slot-' + i).value = t.donorKey; });
-  if (sp.torpedoes) {
-    el('torp-delay').value = sp.torpedoes.delay;
-    el('torp-speed').value = sp.torpedoes.speed;
-    el('torp-range').value = sp.torpedoes.rangeKm;
-    el('torp-dmg').value = sp.torpedoes.damage;
-    el('torp-arming').value = sp.torpedoes.arming;
-    el('torp-narrow').value = sp.torpedoes.narrowArc;
-    el('torp-wide').value = sp.torpedoes.wideArc;
-  }
-  if (sp.secSlots) sp.secSlots.forEach((s, i) => { if (el('sec-slot-' + i)) el('sec-slot-' + i).value = s.donorKey || ''; });
-  if (sp.secondaries) {
-    el('sec-delay').value = sp.secondaries.delay;
-    el('sec-range').value = sp.secondaries.distanceKm;
-    el('sec-dmg').value = sp.secondaries.alphaDamage;
-    el('sec-spd').value = sp.secondaries.bulletSpeed;
-    el('sec-fire').value = sp.secondaries.burnProb;
+  if (isCv) {
+    if (sp.aaMultiplier !== undefined) el('hull-aa-mult').value = sp.aaMultiplier;
+    if (sp.secondaries) {
+      el('cv-sec-enabled').checked = sp.secondaries.enabled !== false;
+      toggleCvSecBody();
+      if (sp.secondaries.slots) sp.secondaries.slots.forEach((s, i) => { if (el('sec-slot-' + i)) el('sec-slot-' + i).value = s.donorKey || ''; });
+      el('sec-delay').value = sp.secondaries.delay;
+      el('sec-range').value = sp.secondaries.distanceKm;
+      el('sec-dmg').value = sp.secondaries.alphaDamage;
+      el('sec-spd').value = sp.secondaries.bulletSpeed;
+      el('sec-fire').value = sp.secondaries.burnProb;
+    }
+    if (sp.deck) {
+      el('cv-n-fighters').value = sp.deck.fighters;
+      el('cv-n-bombers').value = sp.deck.bombers;
+      el('cv-n-dives').value = sp.deck.dives;
+      el('cv-sz-fighter').value = sp.deck.fighterSize;
+      el('cv-sz-bomber').value = sp.deck.bomberSize;
+      el('cv-sz-dive').value = sp.deck.diveSize;
+      el('cv-hangar').value = sp.deck.hangarCapacity;
+      el('cv-svc-factor').value = sp.deck.serviceFactor;
+      el('cv-launch-delay').value = sp.deck.launchDelay;
+      el('cv-manual-drop').value = sp.deck.manualDrop ? '1' : '0';
+    }
+    if (sp.fighter) {
+      const f = sp.fighter;
+      if (f.donorKey) el('cv-f-donor').value = f.donorKey;
+      el('cv-f-spd').value = f.speedMove; el('cv-f-hp').value = f.hp; el('cv-f-dps').value = f.dps;
+      el('cv-f-ammo').value = f.ammo; el('cv-f-svc').value = f.serviceTime; el('cv-f-fuel').value = f.fuelTime;
+      el('cv-f-str-spd').value = f.strafeSpeed; el('cv-f-str-aura').value = f.strafeAura;
+      el('cv-f-str-cost').value = f.strafeCost; el('cv-f-str-time').value = f.strafeTime;
+      el('cv-f-vis-ship').value = f.visionShip; el('cv-f-vis-plane').value = f.visionPlane;
+      el('cv-f-det-ship').value = f.detectShip; el('cv-f-det-plane').value = f.detectPlane;
+    }
+    if (sp.torpBomber) {
+      const t = sp.torpBomber;
+      if (t.donorKey) el('cv-tb-donor').value = t.donorKey;
+      if (t.formation) el('cv-tb-form').value = t.formation;
+      el('cv-tb-spd').value = t.speedMove; el('cv-tb-spdl').value = t.speedLoaded;
+      el('cv-tb-hp').value = t.hp; el('cv-tb-rear').value = t.rearDps;
+      el('cv-tb-svc').value = t.serviceTime; el('cv-tb-fuel').value = t.fuelTime;
+      el('cv-tb-spr-auto').value = t.spreadAuto; el('cv-tb-spr-man').value = t.spreadManual;
+      el('cv-tb-drop').value = t.dropDist; el('cv-tb-adrop').value = t.aimedDropDist;
+      el('cv-tb-vis-ship').value = t.visionShip; el('cv-tb-det-ship').value = t.detectShip;
+      if (t.torpKey) el('cv-at-donor').value = t.torpKey;
+      el('cv-at-dmg').value = t.torpDamage; el('cv-at-spd').value = t.torpSpeed;
+      el('cv-at-rng').value = t.torpRangeKm; el('cv-at-arm').value = t.torpArming;
+      el('cv-at-flood').value = t.torpFlood; el('cv-at-vis').value = t.torpVisibilityKm;
+    }
+    if (sp.diveBomber) {
+      const d = sp.diveBomber;
+      if (d.donorKey) el('cv-db-donor').value = d.donorKey;
+      el('cv-db-spd').value = d.speedMove; el('cv-db-spdl').value = d.speedLoaded;
+      el('cv-db-hp').value = d.hp; el('cv-db-rear').value = d.rearDps;
+      el('cv-db-svc').value = d.serviceTime; el('cv-db-fuel').value = d.fuelTime;
+      el('cv-db-sc-auto').value = d.salvoAuto; el('cv-db-sc-man').value = d.salvoManual;
+      el('cv-db-sc-def').value = d.salvoDefense; el('cv-db-fall').value = d.bombFallTime;
+      el('cv-db-vis-ship').value = d.visionShip; el('cv-db-det-ship').value = d.detectShip;
+      if (d.bombKey) el('cv-b-donor').value = d.bombKey;
+      el('cv-b-type').value = d.bombType; el('cv-b-dmg').value = d.bombDamage;
+      el('cv-b-pen').value = d.bombPen; el('cv-b-fire').value = d.bombFire;
+      el('cv-b-krupp').value = d.bombKrupp; el('cv-b-fuse').value = d.bombFuse;
+    }
+    updateCvDeckSummary();
+  } else {
+    if (sp.mainSlots) sp.mainSlots.forEach((m, i) => {
+      if (el('main-slot-' + i)) el('main-slot-' + i).value = m.donorKey;
+      if (el('main-rot-' + i) && m.rotSpeed) el('main-rot-' + i).value = m.rotSpeed;
+    });
+    if (sp.guns) {
+      el('gun-delay').value = sp.guns.delay;
+      el('gun-range').value = sp.guns.distanceKm;
+      el('gun-sigma').value = sp.guns.sigma;
+      el('gun-rot').value = sp.guns.rotSpeed;
+      if (sp.guns.heDonorId) el('he-donor').value = sp.guns.heDonorId;
+      if (sp.guns.apDonorId) el('ap-donor').value = sp.guns.apDonorId;
+      el('he-dmg').value = sp.guns.heDamage;
+      el('he-spd').value = sp.guns.heSpeed;
+      el('he-fire').value = sp.guns.heFire;
+      el('he-pen').value = sp.guns.hePen;
+      el('ap-dmg').value = sp.guns.apDamage;
+      el('ap-spd').value = sp.guns.apSpeed;
+      el('ap-krupp').value = sp.guns.apKrupp;
+    }
+    if (sp.torpSlots) sp.torpSlots.forEach((t, i) => { if (el('torp-slot-' + i)) el('torp-slot-' + i).value = t.donorKey; });
+    if (sp.torpedoes) {
+      el('torp-delay').value = sp.torpedoes.delay;
+      el('torp-speed').value = sp.torpedoes.speed;
+      el('torp-range').value = sp.torpedoes.rangeKm;
+      el('torp-dmg').value = sp.torpedoes.damage;
+      el('torp-arming').value = sp.torpedoes.arming;
+      el('torp-narrow').value = sp.torpedoes.narrowArc;
+      el('torp-wide').value = sp.torpedoes.wideArc;
+    }
+    if (sp.secSlots) sp.secSlots.forEach((s, i) => { if (el('sec-slot-' + i)) el('sec-slot-' + i).value = s.donorKey || ''; });
+    if (sp.secondaries) {
+      el('sec-delay').value = sp.secondaries.delay;
+      el('sec-range').value = sp.secondaries.distanceKm;
+      el('sec-dmg').value = sp.secondaries.alphaDamage;
+      el('sec-spd').value = sp.secondaries.bulletSpeed;
+      el('sec-fire').value = sp.secondaries.burnProb;
+    }
   }
   if (sp.consumables && sp.consumables.length) {
     CONS_SLOTS = sp.consumables.slice(0, 5).map(c => ({
@@ -843,6 +1424,112 @@ function editCustomShip(shipId) {
 
 function collectSpec() {
   const b = currentBase();
+  if (BUILDER_MODE === 'carrier') {
+    return {
+      shipKind: 'AirCarrier',
+      editShipId: EDIT_SHIP_ID,
+      baseSid: b.sid,
+      displayName: el('display-name').value.trim(),
+      description: el('description').value.trim(),
+      level: parseInt(el('level').value, 10),
+      coalPrice: parseInt(el('coal-price').value, 10),
+      goldPrice: parseInt(el('gold-price').value, 10),
+      hp: parseInt(el('hull-hp').value, 10),
+      speed: parseFloat(el('hull-speed').value),
+      turn: parseFloat(el('hull-turn').value),
+      rudder: parseFloat(el('hull-rudder').value),
+      concealShip: parseFloat(el('hull-conceal-ship').value),
+      concealPlane: parseFloat(el('hull-conceal-plane').value),
+      aaMultiplier: parseFloat(el('hull-aa-mult').value),
+      secondaries: (b.secSlots && b.secSlots.length) ? {
+        enabled: el('cv-sec-enabled').checked,
+        slots: b.secSlots.map((_, i) => ({ donorKey: el('sec-slot-' + i).value || null })),
+        delay: parseFloat(el('sec-delay').value),
+        distanceKm: parseFloat(el('sec-range').value),
+        alphaDamage: parseFloat(el('sec-dmg').value),
+        bulletSpeed: parseFloat(el('sec-spd').value),
+        burnProb: parseFloat(el('sec-fire').value),
+      } : { enabled: false },
+      deck: {
+        fighters: parseInt(el('cv-n-fighters').value, 10),
+        bombers: parseInt(el('cv-n-bombers').value, 10),
+        dives: parseInt(el('cv-n-dives').value, 10),
+        fighterSize: parseInt(el('cv-sz-fighter').value, 10),
+        bomberSize: parseInt(el('cv-sz-bomber').value, 10),
+        diveSize: parseInt(el('cv-sz-dive').value, 10),
+        hangarCapacity: parseInt(el('cv-hangar').value, 10),
+        serviceFactor: parseFloat(el('cv-svc-factor').value),
+        launchDelay: parseFloat(el('cv-launch-delay').value),
+        manualDrop: el('cv-manual-drop').value === '1',
+      },
+      fighter: {
+        donorKey: el('cv-f-donor').value,
+        speedMove: parseFloat(el('cv-f-spd').value),
+        hp: parseInt(el('cv-f-hp').value, 10),
+        dps: parseFloat(el('cv-f-dps').value),
+        ammo: parseFloat(el('cv-f-ammo').value),
+        serviceTime: parseFloat(el('cv-f-svc').value),
+        fuelTime: parseFloat(el('cv-f-fuel').value),
+        strafeSpeed: parseFloat(el('cv-f-str-spd').value),
+        strafeAura: parseFloat(el('cv-f-str-aura').value),
+        strafeCost: parseFloat(el('cv-f-str-cost').value),
+        strafeTime: parseFloat(el('cv-f-str-time').value),
+        visionShip: parseFloat(el('cv-f-vis-ship').value),
+        visionPlane: parseFloat(el('cv-f-vis-plane').value),
+        detectShip: parseFloat(el('cv-f-det-ship').value),
+        detectPlane: parseFloat(el('cv-f-det-plane').value),
+      },
+      torpBomber: {
+        donorKey: el('cv-tb-donor').value,
+        formation: el('cv-tb-form').value,
+        speedMove: parseFloat(el('cv-tb-spd').value),
+        speedLoaded: parseFloat(el('cv-tb-spdl').value),
+        hp: parseInt(el('cv-tb-hp').value, 10),
+        rearDps: parseFloat(el('cv-tb-rear').value),
+        serviceTime: parseFloat(el('cv-tb-svc').value),
+        fuelTime: parseFloat(el('cv-tb-fuel').value),
+        spreadAuto: parseFloat(el('cv-tb-spr-auto').value),
+        spreadManual: parseFloat(el('cv-tb-spr-man').value),
+        dropDist: parseFloat(el('cv-tb-drop').value),
+        aimedDropDist: parseFloat(el('cv-tb-adrop').value),
+        visionShip: parseFloat(el('cv-tb-vis-ship').value),
+        detectShip: parseFloat(el('cv-tb-det-ship').value),
+        torpKey: el('cv-at-donor').value,
+        torpDamage: parseInt(el('cv-at-dmg').value, 10),
+        torpSpeed: parseFloat(el('cv-at-spd').value),
+        torpRangeKm: parseFloat(el('cv-at-rng').value),
+        torpArming: parseFloat(el('cv-at-arm').value),
+        torpFlood: parseFloat(el('cv-at-flood').value),
+        torpVisibilityKm: parseFloat(el('cv-at-vis').value),
+      },
+      diveBomber: {
+        donorKey: el('cv-db-donor').value,
+        speedMove: parseFloat(el('cv-db-spd').value),
+        speedLoaded: parseFloat(el('cv-db-spdl').value),
+        hp: parseInt(el('cv-db-hp').value, 10),
+        rearDps: parseFloat(el('cv-db-rear').value),
+        serviceTime: parseFloat(el('cv-db-svc').value),
+        fuelTime: parseFloat(el('cv-db-fuel').value),
+        salvoAuto: parseFloat(el('cv-db-sc-auto').value),
+        salvoManual: parseFloat(el('cv-db-sc-man').value),
+        salvoDefense: parseFloat(el('cv-db-sc-def').value),
+        bombFallTime: parseFloat(el('cv-db-fall').value),
+        visionShip: parseFloat(el('cv-db-vis-ship').value),
+        detectShip: parseFloat(el('cv-db-det-ship').value),
+        bombKey: el('cv-b-donor').value,
+        bombType: el('cv-b-type').value,
+        bombDamage: parseFloat(el('cv-b-dmg').value),
+        bombPen: parseFloat(el('cv-b-pen').value),
+        bombFire: parseFloat(el('cv-b-fire').value),
+        bombKrupp: parseFloat(el('cv-b-krupp').value),
+        bombFuse: parseFloat(el('cv-b-fuse').value),
+      },
+      consumables: CONS_SLOTS.slice(0, 5).map(c => ({
+        type: c.type,
+        params: Object.assign({}, c.params),
+      })),
+    };
+  }
   const heOpt = el('he-donor').selectedOptions[0];
   const apOpt = el('ap-donor').selectedOptions[0];
   const spec = {
