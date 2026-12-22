@@ -80,6 +80,9 @@ class Handler(BaseHTTPServer.BaseHTTPRequestHandler):
             if path == '/api/ships':
                 self._send_json(200, {'ships': builder.list_custom_ships()})
                 return
+            if path == '/api/containers':
+                self._send_json(200, builder.get_container_state())
+                return
             self._send_json(404, {'ok': False, 'error': 'Not found'})
         except Exception as exc:
             traceback.print_exc()
@@ -108,6 +111,21 @@ class Handler(BaseHTTPServer.BaseHTTPRequestHandler):
                 with open(flag, 'wb') as f:
                     f.write('1\n')
                 self._send_json(200, {'ok': True, 'message': 'Catalog will re-extract on next game launch.'})
+                return
+            if path == '/api/containers/rates':
+                with LOCK:
+                    res = builder.save_container_rates(payload)
+                self._send_json(200, res)
+                return
+            if path == '/api/containers/add':
+                with LOCK:
+                    res = builder.add_containers_to_account(payload)
+                self._send_json(200, res)
+                return
+            if path == '/api/containers/remove':
+                with LOCK:
+                    res = builder.remove_containers_from_account(payload)
+                self._send_json(200, res)
                 return
             self._send_json(404, {'ok': False, 'error': 'Not found'})
         except Exception as exc:

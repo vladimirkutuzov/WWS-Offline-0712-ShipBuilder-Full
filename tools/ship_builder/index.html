@@ -111,7 +111,37 @@
   .mode-tab { flex: 1; padding: 10px 14px; font-size: 14px; font-weight: 700; border-radius: 8px; border: 1px solid #2e4260; background: #141d2a; color: #9db0c9; cursor: pointer; }
   .mode-tab.active { background: #1e426e; border-color: #4f94d4; color: #fff; }
   .mode-tab.cv.active { background: #463218; border-color: #d6b26e; color: #ffe5a8; }
+  .mode-tab.box.active { background: #164e3f; border-color: #34d399; color: #d1fae5; }
   .cv-only { display: none; }
+  .container-only { display: none; }
+  .box-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 10px; font-size: 12px;
+  }
+  .box-chip .cnt { font-weight: 700; color: var(--gold); }
+  .tag-xmas { color: #fca5a5; }
+  .fkey-mode-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .fkey-mode-btn {
+    padding: 12px 10px; border-radius: 8px; border: 2px solid var(--border);
+    background: #0d1726; color: var(--muted); text-align: left; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .fkey-mode-btn strong { display: block; font-size: 13px; color: var(--text); margin-bottom: 3px; }
+  .fkey-mode-btn span { font-size: 11px; color: var(--muted); }
+  .fkey-mode-btn.active-none { border-color: #64748b; background: #1e293b; }
+  .fkey-mode-btn.active-inst { border-color: #38bdf8; background: #0c2d48; }
+  .fkey-mode-btn.active-inst strong { color: #7dd3fc; }
+  .fkey-mode-btn.active-burst { border-color: #f59e0b; background: #422006; }
+  .fkey-mode-btn.active-burst strong { color: #fde68a; }
+  .buff-item { background: #0b1422; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+  .buff-item.modified { border-color: var(--gold); background: #1b2218; }
+  .buff-item .bhint { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .trig-row { display: grid; grid-template-columns: 1fr 110px 110px; gap: 8px; align-items: center; background: #0b1422; border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; margin-bottom: 6px; }
+  .trig-row.modified { border-color: #38bdf8; background: #0d2238; }
+  .fkey-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; margin-left: 4px; }
+  .fkey-pill.inst { background: #0c4a6e; color: #7dd3fc; }
+  .fkey-pill.burst { background: #78350f; color: #fde68a; }
 </style>
 </head>
 <body>
@@ -141,9 +171,10 @@
     <div class="mode-tabs">
       <button id="tab-surface" class="mode-tab active" onclick="setBuilderMode('surface')">⚓ Surface Ship Builder (DD / CA / BB)</button>
       <button id="tab-carrier" class="mode-tab cv" onclick="setBuilderMode('carrier')">✈ Aircraft Carrier (CV) Builder</button>
+      <button id="tab-containers" class="mode-tab box" onclick="setBuilderMode('containers')">🎁 Add Containers &amp; Rates (补给箱)</button>
     </div>
 
-    <section class="card">
+    <section class="card ship-only" id="sec1-card">
       <h3>
         <span id="sec1-title">1. Base Ship &amp; Hull</span>
         <span id="edit-indicator" class="muted">Creating new custom ship</span>
@@ -159,6 +190,10 @@
           <option value="Battleship">Battleship</option>
         </select>
         <input id="filter-search" placeholder="Search base ship name/index..." style="width:220px" oninput="renderBaseOptions()">
+        <label class="surface-only" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--gold);cursor:pointer;">
+          <input id="filter-supership-only" type="checkbox" style="width:auto;" onchange="renderBaseOptions()">
+          ★ Only T11 Superships (20)
+        </label>
       </div>
       <div class="grid-2" style="margin-bottom:12px;">
         <label class="field">Base Ship (from game)
@@ -172,8 +207,8 @@
         <input id="description" placeholder="Custom ship description">
       </label>
       <div class="grid">
-        <label class="field">Tier (8-10 Premium)
-          <input id="level" type="number" min="8" max="10" value="10">
+        <label class="field">Tier (8-11 Premium / Supership)
+          <input id="level" type="number" min="8" max="11" value="10">
         </label>
         <label class="field">Armory Price (Coal)
           <input id="coal-price" type="number" min="1" value="100000">
@@ -222,10 +257,10 @@
             <input id="gun-delay" type="number" min="0.5" step="0.1">
           </label>
           <label class="field">Firing Range (km)
-            <input id="gun-range" type="number" min="3" step="0.1">
+            <input id="gun-range" type="number" min="3" step="0.1" oninput="updateDispPreview('main')">
           </label>
           <label class="field">Sigma (Accuracy)
-            <input id="gun-sigma" type="number" min="0.5" max="5" step="0.05">
+            <input id="gun-sigma" type="number" min="0.5" max="5" step="0.05" oninput="updateDispPreview('main')">
           </label>
           <label class="field">Default Turret Turn (°/s)
             <input id="gun-rot" type="number" min="0.5" step="0.5" onchange="syncAllRot()">
@@ -233,10 +268,65 @@
         </div>
       </div>
 
+      <div class="subpanel">
+        <h4>
+          <span>Main Battery Dispersion Formula (主炮散布公式 — 常用横向表达 A × range(km) + k)</span>
+          <span id="main-disp-formula-badge" class="badge ok">横向 = A × R(km) + k</span>
+        </h4>
+        <div class="toolbar" style="margin-bottom:8px;">
+          <span class="muted">Formula Presets:</span>
+          <div id="main-disp-presets" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        </div>
+        <div class="grid" style="margin-bottom:8px;padding:8px;border:1px solid #2b4d78;border-radius:8px;background:#0d1a2c;">
+          <label class="field">A (横向斜率, m/km)
+            <input id="main-disp-a" type="number" min="0" max="500" step="0.1" oninput="syncEngineFromAk('main')">
+          </label>
+          <label class="field">k (零距截距, m)
+            <input id="main-disp-k" type="number" min="0" max="6000" step="1" oninput="syncEngineFromAk('main')">
+          </label>
+          <label class="field">taperDist (近距衰减界限, m)
+            <input id="main-disp-taper" type="number" min="0" max="15000" step="100" oninput="updateDispPreview('main')">
+          </label>
+          <label class="field" style="justify-content:center;">
+            <span style="display:flex;align-items:center;gap:6px;color:var(--text);cursor:pointer;margin-top:14px;">
+              <input id="main-disp-normal" type="checkbox" checked style="width:auto;" onchange="updateDispPreview('main')">
+              Gaussian Sigma (正态分布)
+            </span>
+          </label>
+        </div>
+        <div class="muted" style="font-size:11px;margin-bottom:6px;">
+          引擎等效底层参数（与上方 <b>A / k</b> 自动双向同步，并控制纵向散步比）：
+        </div>
+        <div class="grid">
+          <label class="field">idealRadius (基准半径, units)
+            <input id="main-disp-ideal-r" type="number" min="0.01" max="500" step="0.1" oninput="syncAkFromEngine('main')">
+          </label>
+          <label class="field">minRadius (最小半径, k/30)
+            <input id="main-disp-min-r" type="number" min="0" max="200" step="0.05" oninput="syncAkFromEngine('main')">
+          </label>
+          <label class="field">idealDistance (基准距, 1000=30km)
+            <input id="main-disp-ideal-d" type="number" min="50" max="3000" step="10" oninput="syncAkFromEngine('main')">
+          </label>
+          <label class="field">delim (纵向分段比例, 0.05-0.95)
+            <input id="main-disp-delim" type="number" min="0.05" max="0.95" step="0.05" oninput="updateDispPreview('main')">
+          </label>
+          <label class="field">radiusOnZero (零距纵横比)
+            <input id="main-disp-rzero" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('main')">
+          </label>
+          <label class="field">radiusOnDelim (分段点纵横比)
+            <input id="main-disp-rdelim" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('main')">
+          </label>
+          <label class="field">radiusOnMax (最大射程纵横比)
+            <input id="main-disp-rmax" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('main')">
+          </label>
+        </div>
+        <div id="main-disp-preview" class="muted" style="margin-top:8px;font-family:Consolas,monospace;font-size:12px;color:#8ee0b5;"></div>
+      </div>
+
       <div class="grid-2">
         <div class="subpanel">
           <h4>
-            <span>HE Shell</span>
+            <span>HE Shell (高爆弹与弹道参数)</span>
             <span style="display:flex;gap:4px;">
               <button class="sm" onclick="mulField('he-dmg', 2)">×2 Dmg</button>
               <button class="sm" onclick="mulField('he-spd', 2)">×2 Vel</button>
@@ -249,7 +339,7 @@
             <label class="field">Alpha Damage
               <input id="he-dmg" type="number" min="100" step="100">
             </label>
-            <label class="field">Velocity (m/s, auto-capped for client safety)
+            <label class="field">Velocity (m/s, auto-capped)
               <input id="he-spd" type="number" min="200" max="4000" step="10">
             </label>
             <label class="field">Fire Chance (0-1)
@@ -258,15 +348,26 @@
             <label class="field">HE Pen (mm)
               <input id="he-pen" type="number" min="1" step="1">
             </label>
+            <label class="field">Caliber (弹径 mm)
+              <input id="he-cal" type="number" min="20" max="1000" step="1">
+            </label>
+            <label class="field">Shell Mass (弹重 kg)
+              <input id="he-mass" type="number" min="1" max="20000" step="1">
+            </label>
+            <label class="field">Air Drag (风阻系数)
+              <input id="he-drag" type="number" min="0.05" max="2.0" step="0.01">
+            </label>
           </div>
         </div>
 
         <div class="subpanel">
           <h4>
-            <span>AP Shell</span>
-            <span style="display:flex;gap:4px;">
+            <span>AP Shell (穿甲弹 / 跳弹角 / 转正 / 引信 / 弹道)</span>
+            <span style="display:flex;gap:4px;flex-wrap:wrap;">
               <button class="sm" onclick="mulField('ap-dmg', 2)">×2 Dmg</button>
-              <button class="sm" onclick="mulField('ap-spd', 2)">×2 Vel</button>
+              <button class="sm" onclick="mulField('ap-spd', 2);updateApPreview()">×2 Vel</button>
+              <button class="sm gold" onclick="applyApPreset('usca')" title="US Heavy Cruiser improved autobounce 60°/67.5°">US CA 跳弹</button>
+              <button class="sm gold" onclick="applyApPreset('noric')" title="90°/90° no ricochet + short 0.012s fuse">无跳弹短引信</button>
             </span>
           </h4>
           <label class="field" style="margin-bottom:8px;">Donor AP Shell Base
@@ -276,13 +377,38 @@
             <label class="field">Alpha Damage
               <input id="ap-dmg" type="number" min="100" step="100">
             </label>
-            <label class="field">Velocity (m/s, auto-capped for client safety)
-              <input id="ap-spd" type="number" min="200" max="4000" step="10">
+            <label class="field">Velocity (m/s, auto-capped)
+              <input id="ap-spd" type="number" min="200" max="4000" step="10" oninput="updateApPreview()">
             </label>
-            <label class="field">Krupp (Pen Power)
-              <input id="ap-krupp" type="number" min="100" step="50">
+            <label class="field">Krupp (穿深系数)
+              <input id="ap-krupp" type="number" min="100" step="50" oninput="updateApPreview()">
+            </label>
+            <label class="field">Caliber (弹径/碾压 mm)
+              <input id="ap-cal" type="number" min="20" max="1000" step="1" oninput="updateApPreview()">
+            </label>
+            <label class="field">Shell Mass (弹重 kg)
+              <input id="ap-mass" type="number" min="1" max="20000" step="1" oninput="updateApPreview()">
+            </label>
+            <label class="field">Air Drag (风阻系数)
+              <input id="ap-drag" type="number" min="0.05" max="2.0" step="0.01">
+            </label>
+            <label class="field">Start Ricochet (起始跳弹角 °)
+              <input id="ap-ricochet" type="number" min="0" max="90" step="0.5" oninput="updateApPreview()">
+            </label>
+            <label class="field">Always Ricochet (必跳弹角 °)
+              <input id="ap-always-ricochet" type="number" min="0" max="90" step="0.5" oninput="updateApPreview()">
+            </label>
+            <label class="field">Normalization (最大转正角 °)
+              <input id="ap-normalize" type="number" min="0" max="45" step="0.5" oninput="updateApPreview()">
+            </label>
+            <label class="field">Fuse Time (引信延迟 s)
+              <input id="ap-detonator" type="number" min="0.001" max="0.5" step="0.001" oninput="updateApPreview()">
+            </label>
+            <label class="field">Fuse Threshold (引信触发装甲 mm)
+              <input id="ap-det-thresh" type="number" min="1" max="500" step="1" oninput="updateApPreview()">
             </label>
           </div>
+          <div id="ap-shell-preview" class="muted" style="margin-top:8px;font-family:Consolas,monospace;font-size:12px;color:#ffd166;"></div>
         </div>
       </div>
     </section>
@@ -327,7 +453,7 @@
       </div>
     </section>
 
-    <section class="card" id="sec-card">
+    <section class="card ship-only" id="sec-card">
       <h3>
         <span id="sec-card-title">4. Secondary Guns (Swap Each Mount One by One)</span>
         <div style="display:flex;gap:6px;align-items:center;">
@@ -342,13 +468,13 @@
       <div id="sec-body">
         <div id="sec-slots-container"></div>
         <div class="subpanel">
-          <h4>Secondary Battery Parameters</h4>
+          <h4>Secondary Battery Parameters (副炮基础与炮弹参数)</h4>
           <div class="grid">
             <label class="field">Reload Time (s)
               <input id="sec-delay" type="number" min="0.5" step="0.2">
             </label>
             <label class="field">Range (km)
-              <input id="sec-range" type="number" min="2" step="0.5">
+              <input id="sec-range" type="number" min="2" step="0.5" oninput="updateDispPreview('sec')">
             </label>
             <label class="field">Shell Damage
               <input id="sec-dmg" type="number" min="100" step="100">
@@ -359,7 +485,74 @@
             <label class="field">Fire Chance (0-1)
               <input id="sec-fire" type="number" min="0" max="1" step="0.01">
             </label>
+            <label class="field">HE Pen (副炮穿深 mm)
+              <input id="sec-pen" type="number" min="1" max="500" step="1">
+            </label>
+            <label class="field">Shell Mass (弹重 kg)
+              <input id="sec-mass" type="number" min="0.5" max="5000" step="0.5">
+            </label>
+            <label class="field">Air Drag (风阻系数)
+              <input id="sec-drag" type="number" min="0.05" max="2.0" step="0.01">
+            </label>
           </div>
+        </div>
+
+        <div class="subpanel">
+          <h4>
+            <span>Secondary Dispersion Formula (副炮散布公式 — 常用横向表达 A × range(km) + k)</span>
+            <span id="sec-disp-formula-badge" class="badge ok">横向 = A × R(km) + k</span>
+          </h4>
+          <div class="toolbar" style="margin-bottom:8px;">
+            <span class="muted">Secondary Presets:</span>
+            <div id="sec-disp-presets" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+          </div>
+          <div class="grid" style="margin-bottom:8px;padding:8px;border:1px solid #2b4d78;border-radius:8px;background:#0d1a2c;">
+            <label class="field">A (横向斜率, m/km)
+              <input id="sec-disp-a" type="number" min="0" max="500" step="0.5" oninput="syncEngineFromAk('sec')">
+            </label>
+            <label class="field">k (零距截距, m)
+              <input id="sec-disp-k" type="number" min="0" max="6000" step="1" oninput="syncEngineFromAk('sec')">
+            </label>
+            <label class="field">Sigma (副炮 Sigma)
+              <input id="sec-disp-sigma" type="number" min="0.5" max="5" step="0.05" oninput="updateDispPreview('sec')">
+            </label>
+            <label class="field">taperDist (近距衰减界限, m)
+              <input id="sec-disp-taper" type="number" min="0" max="15000" step="100" oninput="updateDispPreview('sec')">
+            </label>
+            <label class="field" style="justify-content:center;">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text);cursor:pointer;margin-top:14px;">
+                <input id="sec-disp-normal" type="checkbox" checked style="width:auto;" onchange="updateDispPreview('sec')">
+                Gaussian Sigma (正态分布)
+              </span>
+            </label>
+          </div>
+          <div class="muted" style="font-size:11px;margin-bottom:6px;">
+            引擎等效底层参数（与上方 <b>A / k</b> 自动双向同步）：
+          </div>
+          <div class="grid">
+            <label class="field">idealRadius (基准半径, units)
+              <input id="sec-disp-ideal-r" type="number" min="0.01" max="500" step="0.2" oninput="syncAkFromEngine('sec')">
+            </label>
+            <label class="field">minRadius (最小半径, k/30)
+              <input id="sec-disp-min-r" type="number" min="0" max="200" step="0.1" oninput="syncAkFromEngine('sec')">
+            </label>
+            <label class="field">idealDistance (基准距, 333.3=10km)
+              <input id="sec-disp-ideal-d" type="number" min="50" max="3000" step="10" oninput="syncAkFromEngine('sec')">
+            </label>
+            <label class="field">delim (纵向分段比例)
+              <input id="sec-disp-delim" type="number" min="0.05" max="0.95" step="0.05" oninput="updateDispPreview('sec')">
+            </label>
+            <label class="field">radiusOnZero (零距纵横比)
+              <input id="sec-disp-rzero" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('sec')">
+            </label>
+            <label class="field">radiusOnDelim (分段点纵横比)
+              <input id="sec-disp-rdelim" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('sec')">
+            </label>
+            <label class="field">radiusOnMax (最大射程纵横比)
+              <input id="sec-disp-rmax" type="number" min="0.05" max="2" step="0.05" oninput="updateDispPreview('sec')">
+            </label>
+          </div>
+          <div id="sec-disp-preview" class="muted" style="margin-top:8px;font-family:Consolas,monospace;font-size:12px;color:#8ee0b5;"></div>
         </div>
       </div>
     </section>
@@ -642,7 +835,7 @@
       </div>
     </section>
 
-    <section class="card" id="cons-card">
+    <section class="card ship-only" id="cons-card">
       <h3>
         <span id="cons-card-title">5. Consumables Configurator (<span id="cons-count">0</span> / 5 Slots, incl. 損管)</span>
         <div style="display:flex;gap:6px;">
@@ -654,6 +847,274 @@
         Add up to 5 distinct consumables (Slot 1 is usually 伤害控制小组 / 損管). Charges <b>-1</b> = Unlimited. All edited parameters sync to both server and client!
       </div>
       <div id="cons-slots-container"></div>
+    </section>
+
+    <section class="card ship-only" id="fkey-card">
+      <h3>
+        <span id="fkey-card-title">6. F-Key Mechanism — Combat Instructions / Alternative Firing Mode (F 键技能)</span>
+        <span id="fkey-summary-badge" class="badge">Disabled</span>
+      </h3>
+      <div class="muted" style="margin-bottom:10px;">
+        <b>Step 1 (Required):</b> Choose ONE F-Key function first. <b>Combat Instructions (作战指令)</b> and <b>Alternative Firing Mode (替代射击/连发)</b> share the <b>F</b> key and are mutually exclusive.
+      </div>
+      <div class="fkey-mode-bar">
+        <button type="button" id="fkey-btn-none" class="fkey-mode-btn active-none" onclick="setFKeyMode('none')">
+          <strong>🚫 None / 不启用 F 键技能</strong>
+          <span>Standard ship without F-key mechanic</span>
+        </button>
+        <button type="button" id="fkey-btn-inst" class="fkey-mode-btn" onclick="setFKeyMode('instructions')">
+          <strong>⚡ Combat Instructions / 作战指令</strong>
+          <span>Charge via battle triggers → press F for timed live buffs</span>
+        </button>
+        <button type="button" id="fkey-btn-burst" class="fkey-mode-btn" onclick="setFKeyMode('burst')">
+          <strong>🔥 Alternative Firing Mode / 替代射击 (连发)</strong>
+          <span>Press F to toggle rapid burst salvos with longer reload + burst buffs</span>
+        </button>
+      </div>
+
+      <div id="fkey-inst-panel" style="display:none;">
+        <div class="toolbar">
+          <span class="muted">Supership Presets:</span>
+          <div id="fkey-inst-presets" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          <button type="button" class="sm danger" onclick="resetFKeyBuffs('instructions')">Reset All Buffs</button>
+        </div>
+
+        <div class="subpanel">
+          <h4>Core Instruction Parameters (基础参数与衰减规则)</h4>
+          <div class="grid">
+            <label class="field">Custom Name (战局内名称)
+              <input id="fk-inst-name" placeholder="e.g. 超载火力指令">
+            </label>
+            <label class="field">HUD Icon Theme (图标样式)
+              <select id="fk-inst-icon"></select>
+            </label>
+            <label class="field">Active Duration (持续时间 秒)
+              <input id="fk-inst-dur" type="number" min="1" max="600" step="1" value="30">
+            </label>
+            <label class="field">Decay Delay (衰减延迟 秒, 0=不衰减)
+              <input id="fk-inst-delay" type="number" min="0" max="600" step="1" value="45">
+            </label>
+            <label class="field">Decay Amount (每次衰减 %, 0=不衰减)
+              <input id="fk-inst-dec-cnt" type="number" min="0" max="100" step="0.5" value="4">
+            </label>
+            <label class="field">Decay Period (衰减间隔 秒)
+              <input id="fk-inst-dec-per" type="number" min="0.1" max="60" step="0.5" value="1">
+            </label>
+            <label class="field">Initial Progress (开局初始进度 %)
+              <input id="fk-inst-init" type="number" min="0" max="100" step="5" value="0">
+            </label>
+            <label class="field" style="justify-content:center;">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text);cursor:pointer;margin-top:14px;">
+                <input id="fk-inst-auto" type="checkbox" style="width:auto;">
+                Auto-Activate at 100% (满槽自动激活)
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="subpanel">
+          <h4>
+            <span>Trigger Conditions (触发蓄力条件 — Fill 0 to disable)</span>
+            <span id="fk-trig-badge" class="badge">0 active</span>
+          </h4>
+          <div id="fk-triggers-container"></div>
+        </div>
+
+        <div class="subpanel">
+          <h4>
+            <span>Active Buffs While Triggered (激活期间生效的实时增益 — All Live Battle Attributes)</span>
+            <span id="fk-inst-buff-badge" class="badge">0 active</span>
+          </h4>
+          <div id="fk-inst-buffs-container"></div>
+        </div>
+      </div>
+
+      <div id="fkey-burst-panel" style="display:none;">
+        <div class="toolbar">
+          <span class="muted">Supership Burst Presets:</span>
+          <div id="fkey-burst-presets" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          <button type="button" class="sm danger" onclick="resetFKeyBuffs('burst')">Reset Burst Buffs</button>
+        </div>
+
+        <div class="subpanel">
+          <h4>Alternative Firing Mode Parameters (连发射击核心参数)</h4>
+          <div class="grid">
+            <label class="field">Shots per Burst (每轮连发次数, 2-10)
+              <input id="fk-burst-shots" type="number" min="2" max="10" step="1" value="3" oninput="updateFKeySummary()">
+            </label>
+            <label class="field">Burst Interval (单次连发间隔 秒)
+              <input id="fk-burst-interval" type="number" min="0.2" max="15" step="0.1" value="1.5" oninput="updateFKeySummary()">
+            </label>
+            <label class="field">Full Reload After Burst (连发后长装填 秒)
+              <input id="fk-burst-reload" type="number" min="1" max="180" step="1" value="35" oninput="updateFKeySummary()">
+            </label>
+          </div>
+        </div>
+
+        <div class="subpanel">
+          <h4>
+            <span>Burst Mode Modifiers (连发期间附加增益 — Leave 1.0 / 0 for default)</span>
+            <span id="fk-burst-buff-badge" class="badge">0 active</span>
+          </h4>
+          <div id="fk-burst-buffs-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card container-only" id="box-queue-card">
+      <h3>
+        <span>1. Account Container Barge Queue (<span id="box-total-count">0</span> waiting)</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span id="box-pity-badge" class="muted">Pity: 0 / 0</span>
+          <button class="sm danger" id="btn-box-clear" onclick="clearAllContainers()">Clear All</button>
+        </div>
+      </h3>
+      <div class="muted" style="margin-bottom:10px;">
+        Next container shown on barge: <b id="box-top-label">-</b>. Adding containers modifies <code>server/saves/qa-0712.sqlite3</code> (automatic backup created first; game &amp; local server must be closed).
+      </div>
+      <div id="box-queue-breakdown" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+    </section>
+
+    <section class="card container-only" id="box-add-card">
+      <h3>
+        <span>2. Add Specific Containers (Christmas / Super / Event)</span>
+        <span class="muted">All 52 client models &amp; opening animations verified</span>
+      </h3>
+      <div class="toolbar">
+        <select id="box-filter-cat" style="width:220px" onchange="renderContainerOptions()">
+          <option value="all">All Containers (0-51)</option>
+          <option value="christmas" selected>🎄 Christmas &amp; New Year (5)</option>
+          <option value="super">⭐ Super &amp; Special Premium</option>
+          <option value="event">🎪 All Event Containers</option>
+          <option value="daily">📦 Daily Stock Containers (5)</option>
+        </select>
+        <input id="box-filter-search" placeholder="Search container name or ID..." style="width:240px" oninput="renderContainerOptions()">
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <label class="field">Container Type
+          <select id="box-select" onchange="onContainerSelected()"></select>
+        </label>
+        <label class="field">Quantity to Add (1-500)
+          <input id="box-add-qty" type="number" min="1" max="500" value="10">
+        </label>
+      </div>
+      <div class="toolbar" style="justify-content:space-between;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+          <input id="box-put-top" type="checkbox" checked style="width:auto;">
+          Place on top of barge queue (open these next in port)
+        </label>
+        <button id="btn-box-add" class="primary" onclick="addSelectedContainers()">+ Add Selected Container(s) to Account</button>
+      </div>
+      <div class="subpanel">
+        <h4>Quick Christmas &amp; Festive Packs</h4>
+        <div class="toolbar" style="margin-bottom:0;">
+          <button class="sm gold" onclick="quickAddContainers([{id:8,count:10}])">+10 Mega Secret Santa (#8)</button>
+          <button class="sm gold" onclick="quickAddContainers([{id:7,count:10}])">+10 Big Secret Santa (#7)</button>
+          <button class="sm" onclick="quickAddContainers([{id:6,count:10}])">+10 Small Secret Santa (#6)</button>
+          <button class="sm" onclick="quickAddContainers([{id:51,count:10}])">+10 NY 2019 (#51)</button>
+          <button class="sm primary" onclick="quickAddContainers([{id:6,count:5},{id:7,count:5},{id:8,count:5},{id:19,count:5},{id:51,count:5}])">+5 Each Christmas Mix (25)</button>
+          <button class="sm" onclick="quickAddContainers([{id:5,count:10}])">+10 Supercontainers (#5)</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card container-only" id="box-rates-card">
+      <h3>
+        <span>3. Drop Rate &amp; Reward Configurator — <span id="rate-target-title">-</span></span>
+        <span id="rate-override-badge" class="badge">Default</span>
+      </h3>
+      <div class="toolbar">
+        <span class="muted">Presets:</span>
+        <button class="sm" onclick="applyRatePreset('santa')">🎄 Festive High Roll (30% Gold / 8% Super)</button>
+        <button class="sm gold" onclick="applyRatePreset('guaranteed')">🎁 100% Ship Guaranteed</button>
+        <button class="sm" onclick="applyRatePreset('rich')">📦 Rich/Mega Default (18% / 3%)</button>
+        <button class="sm" onclick="applyRatePreset('modest')">⚖ Modest (8% / 1%)</button>
+      </div>
+      <div class="subpanel" style="margin-bottom:12px;">
+        <h4>Ship Drop Rates &amp; Pity</h4>
+        <div class="grid">
+          <label class="field">Premium / Gold Ship Rate (%)
+            <input id="rate-gold" type="number" min="0" max="100" step="0.5">
+          </label>
+          <label class="field">Gold Ship Pity (0=off)
+            <input id="rate-gold-pity" type="number" min="0" max="500" step="1">
+          </label>
+          <label class="field">T11 Supership Rate (%)
+            <input id="rate-super" type="number" min="0" max="100" step="0.5">
+          </label>
+          <label class="field">Supership Pity (0=off)
+            <input id="rate-super-pity" type="number" min="0" max="500" step="1">
+          </label>
+        </div>
+        <div class="toolbar" style="margin-top:10px;margin-bottom:0;gap:16px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+            <input id="rate-allow-custom" type="checkbox" style="width:auto;">
+            Include custom ships in Premium pool (costGold &gt; 0)
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+            <input id="rate-use-stock" type="checkbox" style="width:auto;">
+            Use stock fixed daily reward instead of custom drop table
+          </label>
+        </div>
+      </div>
+      <div class="subpanel" style="margin-bottom:12px;">
+        <h4>Currency &amp; Item Roll Ranges (per opening)</h4>
+        <div class="grid">
+          <label class="field">Gold (Doubloons) Min
+            <input id="rate-gold-min" type="number" min="0" step="50">
+          </label>
+          <label class="field">Gold (Doubloons) Max
+            <input id="rate-gold-max" type="number" min="0" step="50">
+          </label>
+          <label class="field">Coal Min
+            <input id="rate-coal-min" type="number" min="0" step="1000">
+          </label>
+          <label class="field">Coal Max
+            <input id="rate-coal-max" type="number" min="0" step="1000">
+          </label>
+          <label class="field">Steel Min
+            <input id="rate-steel-min" type="number" min="0" step="500">
+          </label>
+          <label class="field">Steel Max
+            <input id="rate-steel-max" type="number" min="0" step="500">
+          </label>
+          <label class="field">Free XP Min
+            <input id="rate-fxp-min" type="number" min="0" step="500">
+          </label>
+          <label class="field">Free XP Max
+            <input id="rate-fxp-max" type="number" min="0" step="500">
+          </label>
+          <label class="field">Credits Min
+            <input id="rate-cr-min" type="number" min="0" step="50000">
+          </label>
+          <label class="field">Credits Max
+            <input id="rate-cr-max" type="number" min="0" step="50000">
+          </label>
+          <label class="field">Signals Count Min
+            <input id="rate-flag-min" type="number" min="0" max="1000" step="1">
+          </label>
+          <label class="field">Signals Count Max
+            <input id="rate-flag-max" type="number" min="0" max="1000" step="1">
+          </label>
+          <label class="field">Camo Count Min
+            <input id="rate-camo-min" type="number" min="0" max="1000" step="1">
+          </label>
+          <label class="field">Camo Count Max
+            <input id="rate-camo-max" type="number" min="0" max="1000" step="1">
+          </label>
+          <label class="field">Upgrades Count Min
+            <input id="rate-mod-min" type="number" min="0" max="100" step="1">
+          </label>
+          <label class="field">Upgrades Count Max
+            <input id="rate-mod-max" type="number" min="0" max="100" step="1">
+          </label>
+        </div>
+      </div>
+      <div class="toolbar" style="margin-bottom:0;">
+        <button class="primary" onclick="saveSelectedContainerRates(false)">Save Rates for This Container</button>
+        <button class="gold" onclick="saveSelectedContainerRates(true)">Apply Rates to All Christmas (#6,#7,#8,#19,#51)</button>
+        <button onclick="resetSelectedContainerRates()">Reset This Container to Default</button>
+      </div>
     </section>
 
     <div id="result-log" class="logbox"></div>
@@ -671,26 +1132,59 @@ let CUSTOM_SHIPS = [];
 let STATUS = null;
 let EDIT_SHIP_ID = null;
 let CONS_SLOTS = [];
-let BUILDER_MODE = 'surface'; // 'surface' | 'carrier'
+let BUILDER_MODE = 'surface'; // 'surface' | 'carrier' | 'containers'
+let CONTAINER_STATE = null;
+let FKEY_MODE = 'none'; // 'none' | 'instructions' | 'burst'
+let FKEY_UI_BUILT = false;
+
+function buildGroupedOptions(items, labelFn, valueFn, extraAttrFn) {
+  const ss = items.filter(x => x.isSupership);
+  const st = items.filter(x => !x.isSupership);
+  const renderOne = x => {
+    const attrs = extraAttrFn ? extraAttrFn(x) : '';
+    return `<option value="${esc(valueFn(x))}"${attrs}>${esc(labelFn(x))}</option>`;
+  };
+  if (!ss.length) return items.map(renderOne).join('');
+  return `<optgroup label="★ Tier XI Superships (${ss.length})">${ss.map(renderOne).join('')}</optgroup>` +
+         `<optgroup label="Stock Ships (${st.length})">${st.map(renderOne).join('')}</optgroup>`;
+}
 
 function setBuilderMode(mode, skipReset) {
-  BUILDER_MODE = (mode === 'carrier') ? 'carrier' : 'surface';
+  BUILDER_MODE = (mode === 'carrier' || mode === 'containers') ? mode : 'surface';
   const isCv = BUILDER_MODE === 'carrier';
-  el('tab-surface').className = 'mode-tab' + (isCv ? '' : ' active');
+  const isBox = BUILDER_MODE === 'containers';
+  el('tab-surface').className = 'mode-tab' + (BUILDER_MODE === 'surface' ? ' active' : '');
   el('tab-carrier').className = 'mode-tab cv' + (isCv ? ' active' : '');
-  document.querySelectorAll('.surface-only').forEach(x => { x.style.display = isCv ? 'none' : ''; });
-  document.querySelectorAll('.cv-only').forEach(x => { x.style.display = isCv ? (x.tagName === 'LABEL' ? 'flex' : 'block') : 'none'; });
+  el('tab-containers').className = 'mode-tab box' + (isBox ? ' active' : '');
+  document.querySelectorAll('.ship-only').forEach(x => { x.style.display = isBox ? 'none' : 'block'; });
+  document.querySelectorAll('.surface-only').forEach(x => { x.style.display = (!isBox && !isCv) ? (x.tagName === 'LABEL' ? 'inline-flex' : 'block') : 'none'; });
+  document.querySelectorAll('.cv-only').forEach(x => { x.style.display = (!isBox && isCv) ? (x.tagName === 'LABEL' ? 'flex' : 'block') : 'none'; });
+  document.querySelectorAll('.container-only').forEach(x => { x.style.display = isBox ? 'block' : 'none'; });
+  const fb = document.querySelector('.footer-bar');
+  if (fb) fb.style.display = isBox ? 'none' : 'flex';
+  if (isBox) {
+    refreshContainers();
+    return;
+  }
   el('filter-species').style.display = isCv ? 'none' : '';
   el('sec1-title').textContent = isCv ? '1. Base Carrier Hull & Stats' : '1. Base Ship & Hull';
   el('sec-card-title').textContent = isCv ? '2. Secondary Guns (Swap Each Mount One by One)' : '4. Secondary Guns (Swap Each Mount One by One)';
   el('cons-card-title').innerHTML = (isCv ? '7' : '5') + '. Consumables Configurator (<span id="cons-count">' + CONS_SLOTS.length + '</span> / 5 Slots, incl. 損管)';
+  if (el('fkey-card-title')) {
+    el('fkey-card-title').textContent = (isCv ? '8' : '6') + '. F-Key Mechanism — Combat Instructions' + (isCv ? ' (F 键作战指令)' : ' / Alternative Firing Mode (F 键技能)');
+  }
+  if (el('fkey-btn-burst')) {
+    el('fkey-btn-burst').style.display = isCv ? 'none' : 'block';
+    if (isCv && FKEY_MODE === 'burst') setFKeyMode('none');
+  }
   if (!EDIT_SHIP_ID) {
     el('edit-indicator').textContent = isCv ? 'Creating new custom Aircraft Carrier' : 'Creating new custom ship';
     el('btn-install').textContent = isCv ? 'Install Custom Carrier to Game' : 'Install Custom Ship to Game';
   }
   if (CATALOG && !skipReset) {
     populateNationFilter();
-    renderBaseOptions(false);
+    if (el('filter-supership-only')) el('filter-supership-only').checked = false;
+  renderBaseOptions(false);
   }
 }
 
@@ -726,14 +1220,19 @@ async function refreshAll() {
   STATUS = st; CATALOG = cat; CUSTOM_SHIPS = ships.ships || [];
 
   const gb = el('badge-game');
-  if (st.running && st.running.length) {
+  const gameRunning = !!(st.running && st.running.length);
+  if (gameRunning) {
     gb.className = 'badge err';
-    gb.textContent = 'Game Running: ' + st.running.join(', ') + ' (Close before installing)';
+    gb.textContent = 'Game Running: ' + st.running.join(', ') + ' (Close before modifying)';
     el('btn-install').disabled = true;
+    if (el('btn-box-add')) el('btn-box-add').disabled = true;
+    if (el('btn-box-clear')) el('btn-box-clear').disabled = true;
   } else {
     gb.className = 'badge ok';
     gb.textContent = 'Game Closed (Ready)';
     el('btn-install').disabled = false;
+    if (el('btn-box-add')) el('btn-box-add').disabled = false;
+    if (el('btn-box-clear')) el('btn-box-clear').disabled = false;
   }
 
   const cb = el('badge-cat');
@@ -749,9 +1248,13 @@ async function refreshAll() {
 
   populateNationFilter();
 
-  // Populate donor shells & CV aircraft/weapons
-  el('he-donor').innerHTML = cat.donorShellsHE.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
-  el('ap-donor').innerHTML = cat.donorShellsAP.map(s => '<option value="'+s.id+'" data-tpl="'+s.template+'">'+s.label+'</option>').join('');
+  // Populate donor shells & CV aircraft/weapons (with ★ Tier XI Superships grouped at top)
+  el('he-donor').innerHTML = buildGroupedOptions(cat.donorShellsHE, s => s.label, s => s.id, s => ` data-tpl="${esc(s.template)}"`);
+  el('ap-donor').innerHTML = buildGroupedOptions(cat.donorShellsAP, s => s.label, s => s.id, s => ` data-tpl="${esc(s.template)}"`);
+  if (!FKEY_UI_BUILT && cat.fKeyCatalog) {
+    initFKeyUI();
+  }
+  initDispersionPresets();
   el('cv-f-donor').innerHTML = (cat.donorFighters || []).map(p =>
     `<option value="${esc(p.key)}">[T${p.level} ${esc(p.nation)}] ${esc(p.title)} (${p.speedMove}kt · ${p.hp}HP · ${p.dps}DPS)</option>`
   ).join('');
@@ -773,6 +1276,7 @@ async function refreshAll() {
 
   renderCustomShips();
   renderBaseOptions(true);
+  await refreshContainers();
 }
 
 function renderCustomShips() {
@@ -781,16 +1285,21 @@ function renderCustomShips() {
     box.innerHTML = '<div class="muted">No custom ships yet.</div>';
     return;
   }
-  box.innerHTML = CUSTOM_SHIPS.map(s => `
+  box.innerHTML = CUSTOM_SHIPS.map(s => {
+    const fm = s.fKeyMode || (s.spec && s.spec.fKey && s.spec.fKey.mode) || 'none';
+    const fPill = fm === 'instructions' ? '<span class="fkey-pill inst">⚡F 指令</span>'
+      : (fm === 'burst' ? '<span class="fkey-pill burst">🔥F 连发</span>' : '');
+    return `
     <div class="ship-item">
-      <div class="title">${esc(s.displayName)} <span class="muted">[${esc(s.index)}]</span></div>
+      <div class="title">${esc(s.displayName)} <span class="muted">[${esc(s.index)}]</span>${fPill}</div>
       <div class="meta">T${s.level} ${esc(s.nation)} ${esc(s.species)}<br>Armory #${s.offerId} (${s.coalPrice.toLocaleString()} Coal) · ${s.goldPrice.toLocaleString()} Gold</div>
       <div class="actions">
         ${s.spec ? `<button class="sm" onclick="editCustomShip(${s.shipId})">Edit</button>` : ''}
         <button class="sm danger" onclick="deleteCustomShip(${s.shipId}, '${esc(s.displayName)}')">Uninstall</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -799,19 +1308,28 @@ function renderBaseOptions(keepCurrent) {
   const n = el('filter-nation').value;
   const sp = el('filter-species').value;
   const q = el('filter-search').value.trim().toLowerCase();
+  const ssOnly = !!(el('filter-supership-only') && el('filter-supership-only').checked);
   const isCv = BUILDER_MODE === 'carrier';
   const pool = isCv ? (CATALOG.baseCarriers || []) : (CATALOG.baseShips || []);
   const list = pool.filter(s =>
     (!n || s.nation === n) &&
     (isCv || !sp || s.species === sp) &&
+    (isCv || !ssOnly || s.isSupership) &&
     (!q || s.title.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.index.toLowerCase().includes(q))
   );
   const sel = el('base-ship');
   const prev = sel.value;
-  sel.innerHTML = list.map(s => isCv
-    ? `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} CV · ${s.defaultDeck.fighters}-${s.defaultDeck.bombers}-${s.defaultDeck.dives} · Hangar ${s.hangarCapacity} · ${s.secSlots.length}S)</option>`
-    : `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} ${s.species} · ${s.mainSlots.length}G/${s.torpSlots.length}T/${s.secSlots.length}S)</option>`
-  ).join('');
+  if (isCv) {
+    sel.innerHTML = list.map(s =>
+      `<option value="${s.sid}">[T${s.level} ${s.index}] ${esc(s.title)} (${s.nation} CV · ${s.defaultDeck.fighters}-${s.defaultDeck.bombers}-${s.defaultDeck.dives} · Hangar ${s.hangarCapacity} · ${s.secSlots.length}S)</option>`
+    ).join('');
+  } else {
+    sel.innerHTML = buildGroupedOptions(
+      list,
+      s => `[T${s.level} ${s.index}] ${s.title} (${s.nation} ${s.species} · ${s.mainSlots.length}G/${s.torpSlots.length}T/${s.secSlots.length}S)`,
+      s => s.sid
+    );
+  }
   if (keepCurrent && prev && list.some(s => s.sid === prev)) {
     sel.value = prev;
   } else if (list.length) {
@@ -961,7 +1479,7 @@ function onBaseShipChanged() {
     el('display-name').value = b.title + ' Custom';
     el('description').value = 'Custom ' + b.species + ' based on ' + b.title + '.';
   }
-  el('level').value = Math.max(8, Math.min(10, b.level));
+  el('level').value = Math.max(8, Math.min(11, b.level));
   el('hull-hp').value = b.hp;
   el('hull-speed').value = b.speed;
   el('hull-turn').value = b.turn;
@@ -991,8 +1509,8 @@ function onBaseShipChanged() {
     el('cv-sec-enabled').checked = !!(b.secSlots && b.secSlots.length);
     updateCvDeckSummary();
   } else {
-  // Main slots
-  const mainOpts = CATALOG.donorMainTurrets.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+  // Main slots (with ★ Tier XI Supership turrets grouped at top)
+  const mainOpts = buildGroupedOptions(CATALOG.donorMainTurrets, d => d.label, d => d.key);
   el('main-slots-container').innerHTML = b.mainSlots.map((slot, i) => `
     <div class="slot-row">
       <div><div class="slot-label">Turret #${i+1}</div><div class="slot-sub">${esc(slot.hp)} · base ×${slot.barrels}</div></div>
@@ -1005,26 +1523,39 @@ function onBaseShipChanged() {
     if (sEl) sEl.value = slot.donorKey;
   });
 
-  // Main gun general + shells
+  // Main gun general + dispersion + shells
   el('gun-delay').value = b.guns.delay;
   el('gun-range').value = b.guns.distanceKm;
   el('gun-sigma').value = b.guns.sigma;
   el('gun-rot').value = b.mainSlots[0] ? b.mainSlots[0].rotSpeed : 6.0;
+  loadDispersionForm('main', b.guns.dispersion);
   if (b.guns.heId && CATALOG.donorShellsHE.some(x => x.id === b.guns.heId)) el('he-donor').value = b.guns.heId;
   if (b.guns.apId && CATALOG.donorShellsAP.some(x => x.id === b.guns.apId)) el('ap-donor').value = b.guns.apId;
   el('he-dmg').value = b.guns.heDamage || 2000;
   el('he-spd').value = b.guns.heSpeed || 800;
   el('he-fire').value = b.guns.heFire || 0.08;
   el('he-pen').value = b.guns.hePen || 25;
+  el('he-cal').value = b.guns.heCaliberMm || b.guns.caliberMm || 150;
+  el('he-mass').value = b.guns.heMass || 50;
+  el('he-drag').value = b.guns.heDrag || 0.3;
   el('ap-dmg').value = b.guns.apDamage || 3000;
   el('ap-spd').value = b.guns.apSpeed || 800;
   el('ap-krupp').value = b.guns.apKrupp || 2000;
+  el('ap-cal').value = b.guns.apCaliberMm || b.guns.caliberMm || 150;
+  el('ap-mass').value = b.guns.apMass || 50;
+  el('ap-drag').value = b.guns.apDrag || 0.3;
+  el('ap-ricochet').value = (b.guns.apRicochet !== undefined) ? b.guns.apRicochet : 45;
+  el('ap-always-ricochet').value = (b.guns.apAlwaysRicochet !== undefined) ? b.guns.apAlwaysRicochet : 60;
+  el('ap-normalize').value = (b.guns.apNormalize !== undefined) ? b.guns.apNormalize : 6;
+  el('ap-detonator').value = (b.guns.apDetonator !== undefined) ? b.guns.apDetonator : 0.033;
+  el('ap-det-thresh').value = (b.guns.apDetonatorThreshold !== undefined) ? b.guns.apDetonatorThreshold : 30;
+  updateApPreview();
 
   // Torp slots
   if (b.torpSlots && b.torpSlots.length) {
     el('torp-empty').style.display = 'none';
     el('torp-body').style.display = 'block';
-    const torpOpts = CATALOG.donorTorpedoes.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+    const torpOpts = buildGroupedOptions(CATALOG.donorTorpedoes, d => d.label, d => d.key);
     el('torp-slots-container').innerHTML = b.torpSlots.map((slot, i) => `
       <div class="slot-row no-rot">
         <div><div class="slot-label">Launcher #${i+1}</div><div class="slot-sub">${esc(slot.hp)} · base ×${slot.barrels}</div></div>
@@ -1054,7 +1585,7 @@ function onBaseShipChanged() {
     el('sec-empty').style.display = 'none';
     el('sec-body').style.display = 'block';
     const secOpts = '<option value="">(Keep Base Secondary Model)</option>' +
-      CATALOG.donorSecondaries.map(d => `<option value="${esc(d.key)}">${esc(d.label)}</option>`).join('');
+      buildGroupedOptions(CATALOG.donorSecondaries, d => d.label, d => d.key);
     el('sec-slots-container').innerHTML = b.secSlots.map((slot, i) => `
       <div class="slot-row no-rot">
         <div><div class="slot-label">Mount #${i+1}</div><div class="slot-sub">${esc(slot.hp || ('Slot '+(i+1)))} · ${slot.caliberMm}mm ×${slot.barrels}</div></div>
@@ -1071,6 +1602,10 @@ function onBaseShipChanged() {
     el('sec-dmg').value = s0.alphaDamage;
     el('sec-spd').value = s0.bulletSpeed;
     el('sec-fire').value = s0.burnProb;
+    el('sec-pen').value = (s0.alphaPiercingHE !== undefined) ? s0.alphaPiercingHE : 21;
+    el('sec-mass').value = (s0.bulletMass !== undefined) ? s0.bulletMass : 25;
+    el('sec-drag').value = (s0.bulletAirDrag !== undefined) ? s0.bulletAirDrag : 0.35;
+    loadDispersionForm('sec', b.secDispersion || s0.dispersion);
   } else {
     el('sec-empty').style.display = 'block';
     el('sec-body').style.display = 'none';
@@ -1086,6 +1621,11 @@ function onBaseShipChanged() {
     CONS_SLOTS = [{ type: dc.type, params: Object.assign({}, dc.defaults) }];
   }
   renderConsumables();
+
+  // F-Key default (prefill native supership F-key when selecting a T11 base ship on new ship)
+  if (!EDIT_SHIP_ID) {
+    loadFKeyState(b.defaultFKey || { mode: 'none' });
+  }
 }
 
 function applyMainSlot1ToAll() {
@@ -1103,6 +1643,8 @@ function loadDonorStatsFromSlot1() {
   el('gun-range').value = d.distanceKm;
   el('gun-sigma').value = d.sigma;
   el('gun-rot').value = d.rotSpeed;
+  if (d.dispersion) loadDispersionForm('main', d.dispersion);
+  else updateDispPreview('main');
   syncAllRot();
   if (d.heId && CATALOG.donorShellsHE.some(x => x.id === d.heId)) {
     el('he-donor').value = d.heId;
@@ -1130,8 +1672,20 @@ function onShellDonorChange(kind) {
   if (kind === 'he') {
     el('he-fire').value = s.burnProb;
     el('he-pen').value = s.alphaPiercingHE;
+    el('he-cal').value = s.caliberMm || Math.round((s.bulletDiametr || 0.15) * 1000);
+    el('he-mass').value = s.bulletMass || 50;
+    el('he-drag').value = s.bulletAirDrag || 0.3;
   } else {
     el('ap-krupp').value = s.bulletKrupp;
+    el('ap-cal').value = s.caliberMm || Math.round((s.bulletDiametr || 0.15) * 1000);
+    el('ap-mass').value = s.bulletMass || 50;
+    el('ap-drag').value = s.bulletAirDrag || 0.3;
+    el('ap-ricochet').value = (s.bulletRicochetAt !== undefined) ? s.bulletRicochetAt : 45;
+    el('ap-always-ricochet').value = (s.bulletAlwaysRicochetAt !== undefined) ? s.bulletAlwaysRicochetAt : 60;
+    el('ap-normalize').value = (s.bulletCapNormalizeMaxAngle !== undefined) ? s.bulletCapNormalizeMaxAngle : 6;
+    el('ap-detonator').value = (s.bulletDetonator !== undefined) ? s.bulletDetonator : 0.033;
+    el('ap-det-thresh').value = (s.bulletDetonatorThreshold !== undefined) ? s.bulletDetonatorThreshold : 30;
+    updateApPreview();
   }
 }
 
@@ -1175,6 +1729,188 @@ function loadSecStatsFromSlot1() {
   el('sec-dmg').value = d.alphaDamage;
   el('sec-spd').value = d.bulletSpeed;
   el('sec-fire').value = d.burnProb;
+  if (d.alphaPiercingHE !== undefined) el('sec-pen').value = d.alphaPiercingHE;
+  if (d.bulletMass !== undefined) el('sec-mass').value = d.bulletMass;
+  if (d.bulletAirDrag !== undefined) el('sec-drag').value = d.bulletAirDrag;
+  if (d.dispersion) loadDispersionForm('sec', d.dispersion);
+  else updateDispPreview('sec');
+}
+
+function initDispersionPresets() {
+  const dp = CATALOG && CATALOG.dispersionPresets;
+  if (!dp) return;
+  if (el('main-disp-presets')) {
+    el('main-disp-presets').innerHTML = (dp.main || []).map(p =>
+      `<button type="button" class="sm" onclick="applyDispPreset('main','${esc(p.key)}')">${esc(p.label)}</button>`
+    ).join('');
+  }
+  if (el('sec-disp-presets')) {
+    el('sec-disp-presets').innerHTML = (dp.secondary || []).map(p =>
+      `<button type="button" class="sm" onclick="applyDispPreset('sec','${esc(p.key)}')">${esc(p.label)}</button>`
+    ).join('');
+  }
+}
+
+function applyDispPreset(kind, key) {
+  const dp = CATALOG && CATALOG.dispersionPresets;
+  const list = dp && (kind === 'sec' ? dp.secondary : dp.main);
+  if (!list) return;
+  const p = list.find(x => x.key === key);
+  if (!p) return;
+  loadDispersionForm(kind, p.values);
+}
+
+function loadDispersionForm(kind, d) {
+  const isSec = kind === 'sec';
+  const v = d || {};
+  const pfx = isSec ? 'sec-disp-' : 'main-disp-';
+  if (isSec) {
+    el('sec-disp-sigma').value = (v.sigma !== undefined) ? v.sigma : 1.0;
+  } else if (v.sigma !== undefined) {
+    el('gun-sigma').value = v.sigma;
+  }
+  el(pfx + 'ideal-r').value = (v.idealRadius !== undefined) ? v.idealRadius : (isSec ? 20.0 : 10.0);
+  el(pfx + 'min-r').value = (v.minRadius !== undefined) ? v.minRadius : (isSec ? 1.0 : 1.5);
+  el(pfx + 'ideal-d').value = (v.idealDistance !== undefined) ? v.idealDistance : (isSec ? 333.333 : 1000.0);
+  el(pfx + 'taper').value = (v.taperDistM !== undefined) ? v.taperDistM : (isSec ? 0.0 : 4000.0);
+  el(pfx + 'delim').value = (v.delim !== undefined) ? v.delim : (isSec ? 0.6 : 0.5);
+  el(pfx + 'rzero').value = (v.radiusOnZero !== undefined) ? v.radiusOnZero : (isSec ? 0.1 : 0.2);
+  el(pfx + 'rdelim').value = (v.radiusOnDelim !== undefined) ? v.radiusOnDelim : (isSec ? 0.8 : 0.5);
+  el(pfx + 'rmax').value = (v.radiusOnMax !== undefined) ? v.radiusOnMax : (isSec ? 1.0 : 0.6);
+  el(pfx + 'normal').checked = (v.normal !== undefined) ? !!v.normal : true;
+  syncAkFromEngine(kind);
+}
+
+function syncAkFromEngine(kind) {
+  const isSec = kind === 'sec';
+  const pfx = isSec ? 'sec-disp-' : 'main-disp-';
+  const idealR = parseFloat(el(pfx + 'ideal-r').value);
+  const minR = parseFloat(el(pfx + 'min-r').value);
+  const idealD = parseFloat(el(pfx + 'ideal-d').value) || (isSec ? 333.333 : 1000.0);
+  if (!isNaN(idealR) && !isNaN(minR) && idealD > 0) {
+    const a = Math.round((1000.0 * (idealR - minR) / idealD) * 1000) / 1000;
+    const k = Math.round((30.0 * minR) * 100) / 100;
+    if (el(pfx + 'a')) el(pfx + 'a').value = a;
+    if (el(pfx + 'k')) el(pfx + 'k').value = k;
+  }
+  updateDispPreview(kind);
+}
+
+function syncEngineFromAk(kind) {
+  const isSec = kind === 'sec';
+  const pfx = isSec ? 'sec-disp-' : 'main-disp-';
+  const aVal = parseFloat(el(pfx + 'a').value);
+  const kVal = parseFloat(el(pfx + 'k').value);
+  let idealD = parseFloat(el(pfx + 'ideal-d').value);
+  if (isNaN(idealD) || idealD < 50) {
+    idealD = isSec ? 333.333 : 1000.0;
+    el(pfx + 'ideal-d').value = idealD;
+  }
+  const a = isNaN(aVal) ? 0 : Math.max(0, aVal);
+  const k = isNaN(kVal) ? 0 : Math.max(0, kVal);
+  const minR = Math.round((k / 30.0) * 10000) / 10000;
+  const idealR = Math.round(Math.max(0.01, minR + a * idealD / 1000.0) * 10000) / 10000;
+  el(pfx + 'min-r').value = minR;
+  el(pfx + 'ideal-r').value = idealR;
+  updateDispPreview(kind);
+}
+
+function collectDispersionForm(kind) {
+  const isSec = kind === 'sec';
+  const pfx = isSec ? 'sec-disp-' : 'main-disp-';
+  return {
+    sigma: parseFloat(el(isSec ? 'sec-disp-sigma' : 'gun-sigma').value),
+    slopeA: el(pfx + 'a') ? parseFloat(el(pfx + 'a').value) : undefined,
+    interceptK: el(pfx + 'k') ? parseFloat(el(pfx + 'k').value) : undefined,
+    idealRadius: parseFloat(el(pfx + 'ideal-r').value),
+    minRadius: parseFloat(el(pfx + 'min-r').value),
+    idealDistance: parseFloat(el(pfx + 'ideal-d').value),
+    taperDistM: parseFloat(el(pfx + 'taper').value),
+    delim: parseFloat(el(pfx + 'delim').value),
+    radiusOnZero: parseFloat(el(pfx + 'rzero').value),
+    radiusOnDelim: parseFloat(el(pfx + 'rdelim').value),
+    radiusOnMax: parseFloat(el(pfx + 'rmax').value),
+    normal: el(pfx + 'normal').checked,
+  };
+}
+
+function calcDispEllipseMeters(d, distKm, maxRangeKm) {
+  const maxU = Math.max(1.0, (maxRangeKm || 15.0) * 1000.0 / 30.0);
+  const actual = Math.max(0.0, Math.min(distKm * 1000.0 / 30.0, maxU));
+  const taperU = Math.max(0.0, (d.taperDistM || 0.0) / 30.0);
+  const ref = Math.max(actual, taperU);
+  const idealD = Math.max(1.0, d.idealDistance || 1000.0);
+  const radius = (d.minRadius || 0) + ((d.idealRadius || 10) - (d.minRadius || 0)) * (ref / idealD);
+  const horizU = ref > 0 ? radius * (actual / ref) : (d.minRadius || 0);
+  const along = Math.min(1.0, ref / maxU);
+  const delim = Math.max(0.05, Math.min(0.95, d.delim || 0.5));
+  let ratio;
+  if (along < delim) {
+    ratio = d.radiusOnZero + (d.radiusOnDelim - d.radiusOnZero) * along / delim;
+  } else {
+    ratio = d.radiusOnDelim + (d.radiusOnMax - d.radiusOnDelim) * (along - delim) / (1.0 - delim);
+  }
+  const vertU = horizU * ratio;
+  return [Math.round(horizU * 30.0), Math.round(vertU * 30.0)];
+}
+
+function updateDispPreview(kind) {
+  const box = el(kind === 'sec' ? 'sec-disp-preview' : 'main-disp-preview');
+  const badge = el(kind === 'sec' ? 'sec-disp-formula-badge' : 'main-disp-formula-badge');
+  if (!box) return;
+  const d = collectDispersionForm(kind);
+  const aStr = isNaN(d.slopeA) ? ((1000.0 * ((d.idealRadius || 0) - (d.minRadius || 0)) / (d.idealDistance || 1000)).toFixed(2)) : String(Math.round(d.slopeA * 1000) / 1000);
+  const kStr = isNaN(d.interceptK) ? (30.0 * (d.minRadius || 0)).toFixed(1) : String(Math.round(d.interceptK * 100) / 100);
+  const taperKm = ((d.taperDistM || 0) / 1000.0).toFixed(1);
+  if (badge) {
+    badge.textContent = `横向 = ${aStr} × R(km) + ${kStr} m` + ((d.taperDistM || 0) > 0 ? ` (R≥${taperKm}km)` : '');
+  }
+  const maxKm = parseFloat(el(kind === 'sec' ? 'sec-range' : 'gun-range').value) || (kind === 'sec' ? 8.0 : 18.0);
+  const pts = kind === 'sec' ? [4, 7, maxKm] : [5, 10, 15, maxKm];
+  const uniq = [];
+  pts.forEach(km => {
+    const r = Math.round(km * 10) / 10;
+    if (r > 0 && r <= maxKm + 0.05 && !uniq.includes(r)) uniq.push(r);
+  });
+  const parts = uniq.map(km => {
+    const [h, v] = calcDispEllipseMeters(d, km, maxKm);
+    return `@${km}km: ${h}m × ${v}m`;
+  });
+  box.textContent = `横向公式 ${aStr}×R(km)+${kStr}m (${d.sigma || 1}σ${d.normal ? ' 正态' : ' 均匀'})  |  ` + parts.join('   |   ');
+}
+
+function applyApPreset(name) {
+  if (name === 'usca') {
+    el('ap-ricochet').value = 60;
+    el('ap-always-ricochet').value = 67.5;
+    el('ap-normalize').value = 7;
+  } else if (name === 'noric') {
+    el('ap-ricochet').value = 90;
+    el('ap-always-ricochet').value = 90;
+    el('ap-normalize').value = 15;
+    el('ap-detonator').value = 0.012;
+    el('ap-det-thresh').value = 12;
+  }
+  updateApPreview();
+}
+
+function updateApPreview() {
+  const box = el('ap-shell-preview');
+  if (!box) return;
+  const cal = parseFloat(el('ap-cal').value) || 0;
+  const mass = parseFloat(el('ap-mass').value) || 0;
+  const spd = parseFloat(el('ap-spd').value) || 0;
+  const krupp = parseFloat(el('ap-krupp').value) || 0;
+  const ric = parseFloat(el('ap-ricochet').value);
+  const aric = parseFloat(el('ap-always-ricochet').value);
+  const norm = parseFloat(el('ap-normalize').value);
+  const det = parseFloat(el('ap-detonator').value);
+  const thr = parseFloat(el('ap-det-thresh').value);
+  const overmatch = cal > 0 ? Math.floor((cal - 0.001) / 14.3) : 0;
+  const pen0 = (cal > 0 && mass > 0 && spd > 0 && krupp > 0)
+    ? Math.round(1e-7 * krupp * Math.pow(mass * spd * spd, 0.69) * Math.pow(cal / 1000.0, -1.07))
+    : 0;
+  box.textContent = `碾压 ≤${overmatch}mm  |  炮口穿深 ≈${pen0}mm  |  跳弹 ${isNaN(ric)?45:ric}°~${isNaN(aric)?60:aric}°  |  转正 ${isNaN(norm)?6:norm}°  |  引信 ${isNaN(det)?0.033:det}s / ${isNaN(thr)?30:thr}mm`;
 }
 
 function consDef(type) {
@@ -1278,6 +2014,7 @@ function resetConsumablesToBase() {
 
 function startNewShip() {
   EDIT_SHIP_ID = null;
+  if (BUILDER_MODE === 'containers') setBuilderMode('surface', true);
   const isCv = BUILDER_MODE === 'carrier';
   el('edit-indicator').textContent = isCv ? 'Creating new custom Aircraft Carrier' : 'Creating new custom ship';
   el('btn-install').textContent = isCv ? 'Install Custom Carrier to Game' : 'Install Custom Ship to Game';
@@ -1297,6 +2034,7 @@ function editCustomShip(shipId) {
   el('filter-nation').value = '';
   el('filter-species').value = '';
   el('filter-search').value = '';
+  if (el('filter-supership-only')) el('filter-supership-only').checked = false;
   renderBaseOptions(false);
   el('base-ship').value = sp.baseSid;
   onBaseShipChanged();
@@ -1322,6 +2060,11 @@ function editCustomShip(shipId) {
       el('sec-dmg').value = sp.secondaries.alphaDamage;
       el('sec-spd').value = sp.secondaries.bulletSpeed;
       el('sec-fire').value = sp.secondaries.burnProb;
+      if (sp.secondaries.alphaPiercingHE !== undefined) el('sec-pen').value = sp.secondaries.alphaPiercingHE;
+      if (sp.secondaries.bulletMass !== undefined) el('sec-mass').value = sp.secondaries.bulletMass;
+      if (sp.secondaries.bulletAirDrag !== undefined) el('sec-drag').value = sp.secondaries.bulletAirDrag;
+      if (sp.secondaries.dispersion) loadDispersionForm('sec', sp.secondaries.dispersion);
+      else updateDispPreview('sec');
     }
     if (sp.deck) {
       el('cv-n-fighters').value = sp.deck.fighters;
@@ -1363,16 +2106,20 @@ function editCustomShip(shipId) {
     if (sp.diveBomber) {
       const d = sp.diveBomber;
       if (d.donorKey) el('cv-db-donor').value = d.donorKey;
-      el('cv-db-spd').value = d.speedMove; el('cv-db-spdl').value = d.speedLoaded;
-      el('cv-db-hp').value = d.hp; el('cv-db-rear').value = d.rearDps;
-      el('cv-db-svc').value = d.serviceTime; el('cv-db-fuel').value = d.fuelTime;
-      el('cv-db-sc-auto').value = d.salvoAuto; el('cv-db-sc-man').value = d.salvoManual;
-      el('cv-db-sc-def').value = d.salvoDefense; el('cv-db-fall').value = d.bombFallTime;
-      el('cv-db-vis-ship').value = d.visionShip; el('cv-db-det-ship').value = d.detectShip;
+      const _setIf = (id, v) => { if (v !== undefined && v !== null) el(id).value = v; };
+      _setIf('cv-db-spd', d.speedMove); _setIf('cv-db-spdl', d.speedLoaded);
+      _setIf('cv-db-hp', d.hp); _setIf('cv-db-rear', d.rearDps);
+      _setIf('cv-db-svc', d.serviceTime); _setIf('cv-db-fuel', d.fuelTime);
+      _setIf('cv-db-sc-auto', d.salvoAuto !== undefined ? d.salvoAuto : d.scaleAuto);
+      _setIf('cv-db-sc-man', d.salvoManual !== undefined ? d.salvoManual : d.scaleManual);
+      _setIf('cv-db-sc-def', d.salvoDefense !== undefined ? d.salvoDefense : d.scaleDef);
+      _setIf('cv-db-fall', d.bombFallTime !== undefined ? d.bombFallTime : d.fallTime);
+      _setIf('cv-db-vis-ship', d.visionShip); _setIf('cv-db-det-ship', d.detectShip);
       if (d.bombKey) el('cv-b-donor').value = d.bombKey;
-      el('cv-b-type').value = d.bombType; el('cv-b-dmg').value = d.bombDamage;
-      el('cv-b-pen').value = d.bombPen; el('cv-b-fire').value = d.bombFire;
-      el('cv-b-krupp').value = d.bombKrupp; el('cv-b-fuse').value = d.bombFuse;
+      if (d.bombType) el('cv-b-type').value = d.bombType;
+      _setIf('cv-b-dmg', d.bombDamage); _setIf('cv-b-pen', d.bombPen);
+      _setIf('cv-b-fire', d.bombFire); _setIf('cv-b-krupp', d.bombKrupp);
+      _setIf('cv-b-fuse', d.bombFuse);
     }
     updateCvDeckSummary();
   } else {
@@ -1385,15 +2132,29 @@ function editCustomShip(shipId) {
       el('gun-range').value = sp.guns.distanceKm;
       el('gun-sigma').value = sp.guns.sigma;
       el('gun-rot').value = sp.guns.rotSpeed;
+      if (sp.guns.dispersion) loadDispersionForm('main', sp.guns.dispersion);
+      else updateDispPreview('main');
       if (sp.guns.heDonorId) el('he-donor').value = sp.guns.heDonorId;
       if (sp.guns.apDonorId) el('ap-donor').value = sp.guns.apDonorId;
       el('he-dmg').value = sp.guns.heDamage;
       el('he-spd').value = sp.guns.heSpeed;
       el('he-fire').value = sp.guns.heFire;
       el('he-pen').value = sp.guns.hePen;
+      if (sp.guns.heCaliberMm !== undefined) el('he-cal').value = sp.guns.heCaliberMm;
+      if (sp.guns.heMass !== undefined) el('he-mass').value = sp.guns.heMass;
+      if (sp.guns.heDrag !== undefined) el('he-drag').value = sp.guns.heDrag;
       el('ap-dmg').value = sp.guns.apDamage;
       el('ap-spd').value = sp.guns.apSpeed;
       el('ap-krupp').value = sp.guns.apKrupp;
+      if (sp.guns.apCaliberMm !== undefined) el('ap-cal').value = sp.guns.apCaliberMm;
+      if (sp.guns.apMass !== undefined) el('ap-mass').value = sp.guns.apMass;
+      if (sp.guns.apDrag !== undefined) el('ap-drag').value = sp.guns.apDrag;
+      if (sp.guns.apRicochet !== undefined) el('ap-ricochet').value = sp.guns.apRicochet;
+      if (sp.guns.apAlwaysRicochet !== undefined) el('ap-always-ricochet').value = sp.guns.apAlwaysRicochet;
+      if (sp.guns.apNormalize !== undefined) el('ap-normalize').value = sp.guns.apNormalize;
+      if (sp.guns.apDetonator !== undefined) el('ap-detonator').value = sp.guns.apDetonator;
+      if (sp.guns.apDetonatorThreshold !== undefined) el('ap-det-thresh').value = sp.guns.apDetonatorThreshold;
+      updateApPreview();
     }
     if (sp.torpSlots) sp.torpSlots.forEach((t, i) => { if (el('torp-slot-' + i)) el('torp-slot-' + i).value = t.donorKey; });
     if (sp.torpedoes) {
@@ -1412,6 +2173,11 @@ function editCustomShip(shipId) {
       el('sec-dmg').value = sp.secondaries.alphaDamage;
       el('sec-spd').value = sp.secondaries.bulletSpeed;
       el('sec-fire').value = sp.secondaries.burnProb;
+      if (sp.secondaries.alphaPiercingHE !== undefined) el('sec-pen').value = sp.secondaries.alphaPiercingHE;
+      if (sp.secondaries.bulletMass !== undefined) el('sec-mass').value = sp.secondaries.bulletMass;
+      if (sp.secondaries.bulletAirDrag !== undefined) el('sec-drag').value = sp.secondaries.bulletAirDrag;
+      if (sp.secondaries.dispersion) loadDispersionForm('sec', sp.secondaries.dispersion);
+      else updateDispPreview('sec');
     }
   }
   if (sp.consumables && sp.consumables.length) {
@@ -1420,6 +2186,7 @@ function editCustomShip(shipId) {
     }));
     renderConsumables();
   }
+  loadFKeyState(sp.fKey || { mode: 'none' });
 }
 
 function collectSpec() {
@@ -1449,6 +2216,10 @@ function collectSpec() {
         alphaDamage: parseFloat(el('sec-dmg').value),
         bulletSpeed: parseFloat(el('sec-spd').value),
         burnProb: parseFloat(el('sec-fire').value),
+        alphaPiercingHE: parseFloat(el('sec-pen').value),
+        bulletMass: parseFloat(el('sec-mass').value),
+        bulletAirDrag: parseFloat(el('sec-drag').value),
+        dispersion: collectDispersionForm('sec'),
       } : { enabled: false },
       deck: {
         fighters: parseInt(el('cv-n-fighters').value, 10),
@@ -1528,6 +2299,7 @@ function collectSpec() {
         type: c.type,
         params: Object.assign({}, c.params),
       })),
+      fKey: collectFKeyState(),
     };
   }
   const heOpt = el('he-donor').selectedOptions[0];
@@ -1555,17 +2327,29 @@ function collectSpec() {
       distanceKm: parseFloat(el('gun-range').value),
       sigma: parseFloat(el('gun-sigma').value),
       rotSpeed: parseFloat(el('gun-rot').value),
+      dispersion: collectDispersionForm('main'),
       heDonorId: heOpt ? parseInt(heOpt.value, 10) : null,
       heTemplate: heOpt ? heOpt.dataset.tpl : null,
       heDamage: parseFloat(el('he-dmg').value),
       heSpeed: parseFloat(el('he-spd').value),
       heFire: parseFloat(el('he-fire').value),
       hePen: parseFloat(el('he-pen').value),
+      heCaliberMm: parseFloat(el('he-cal').value),
+      heMass: parseFloat(el('he-mass').value),
+      heDrag: parseFloat(el('he-drag').value),
       apDonorId: apOpt ? parseInt(apOpt.value, 10) : null,
       apTemplate: apOpt ? apOpt.dataset.tpl : null,
       apDamage: parseFloat(el('ap-dmg').value),
       apSpeed: parseFloat(el('ap-spd').value),
       apKrupp: parseFloat(el('ap-krupp').value),
+      apCaliberMm: parseFloat(el('ap-cal').value),
+      apMass: parseFloat(el('ap-mass').value),
+      apDrag: parseFloat(el('ap-drag').value),
+      apRicochet: parseFloat(el('ap-ricochet').value),
+      apAlwaysRicochet: parseFloat(el('ap-always-ricochet').value),
+      apNormalize: parseFloat(el('ap-normalize').value),
+      apDetonator: parseFloat(el('ap-detonator').value),
+      apDetonatorThreshold: parseFloat(el('ap-det-thresh').value),
     },
     torpSlots: b.torpSlots.map((_, i) => ({ donorKey: el('torp-slot-' + i).value })),
     torpedoes: b.torpSlots.length ? {
@@ -1584,11 +2368,16 @@ function collectSpec() {
       alphaDamage: parseFloat(el('sec-dmg').value),
       bulletSpeed: parseFloat(el('sec-spd').value),
       burnProb: parseFloat(el('sec-fire').value),
+      alphaPiercingHE: parseFloat(el('sec-pen').value),
+      bulletMass: parseFloat(el('sec-mass').value),
+      bulletAirDrag: parseFloat(el('sec-drag').value),
+      dispersion: collectDispersionForm('sec'),
     } : null,
     consumables: CONS_SLOTS.slice(0, 5).map(c => ({
       type: c.type,
       params: Object.assign({}, c.params),
     })),
+    fKey: collectFKeyState(),
   };
   return spec;
 }
@@ -1641,6 +2430,593 @@ async function deleteCustomShip(shipId, name) {
   } catch (e) {
     log.className = 'logbox show err';
     log.textContent = 'Uninstall failed:\n' + e.message;
+  }
+}
+
+// ============================================================================
+// Container Queue & Drop-Rate Manager UI
+// ============================================================================
+function containerMeta(cid) {
+  const list = (CATALOG && CATALOG.containers) || [];
+  return list.find(c => c.id === cid) || { id: cid, titleZh: 'Container #' + cid, titleEn: 'Container #' + cid, note: '', category: 'event', model: '' };
+}
+
+function containerDisplayLabel(c) {
+  const modelTag = c.model ? (' · ' + c.model) : '';
+  const extra = (c.note && c.note !== c.titleZh && c.note !== c.titleEn) ? (' — ' + c.note) : (' (' + c.titleEn + ')');
+  return `[#${c.id}] ${c.titleZh}${extra}${modelTag}`;
+}
+
+async function refreshContainers() {
+  try {
+    CONTAINER_STATE = await api('/api/containers');
+    renderContainerQueue();
+    renderContainerOptions();
+  } catch (e) {
+    const log = el('result-log');
+    if (log && BUILDER_MODE === 'containers') {
+      log.className = 'logbox show err';
+      log.textContent = 'Failed to load containers: ' + e.message;
+    }
+  }
+}
+
+function renderContainerQueue() {
+  if (!CONTAINER_STATE) return;
+  el('box-total-count').textContent = CONTAINER_STATE.inStorage || 0;
+  const pity = CONTAINER_STATE.megaPity || { ship: 0, super: 0 };
+  el('box-pity-badge').textContent = `Pity counters: Gold=${pity.ship || 0}, Super=${pity.super || 0}`;
+  const topId = CONTAINER_STATE.curBoxType || 0;
+  el('box-top-label').textContent = CONTAINER_STATE.inStorage ? containerDisplayLabel(containerMeta(topId)) : '(Empty)';
+  const counts = CONTAINER_STATE.counts || {};
+  const entries = Object.keys(counts).map(k => ({ id: parseInt(k, 10), count: counts[k] }))
+    .sort((a, b) => (a.id === topId ? -1 : b.id === topId ? 1 : a.id - b.id));
+  const box = el('box-queue-breakdown');
+  if (!entries.length) {
+    box.innerHTML = '<div class="muted">No containers queued in account.</div>';
+    return;
+  }
+  box.innerHTML = entries.map(e => {
+    const m = containerMeta(e.id);
+    const topMark = (e.id === topId) ? ' ★NEXT' : '';
+    return `<div class="box-chip">
+      <span>[#${e.id}] ${esc(m.note || m.titleZh)}${topMark}</span>
+      <span class="cnt">×${e.count}</span>
+      <button class="sm" onclick="removeContainerType(${e.id}, 1)">-1</button>
+      <button class="sm danger" onclick="removeContainerType(${e.id}, 0)">Remove</button>
+    </div>`;
+  }).join('');
+}
+
+function renderContainerOptions() {
+  if (!CATALOG || !CATALOG.containers) return;
+  const cat = el('box-filter-cat').value;
+  const q = el('box-filter-search').value.trim().toLowerCase();
+  const list = CATALOG.containers.filter(c => {
+    if (cat === 'christmas' && c.category !== 'christmas') return false;
+    if (cat === 'super' && c.category !== 'super' && c.category !== 'christmas') return false;
+    if (cat === 'daily' && c.category !== 'daily') return false;
+    if (cat === 'event' && c.category === 'daily') return false;
+    if (!q) return true;
+    return String(c.id) === q || c.titleZh.toLowerCase().includes(q) || c.titleEn.toLowerCase().includes(q) || c.note.toLowerCase().includes(q) || (c.model || '').toLowerCase().includes(q);
+  });
+  const sel = el('box-select');
+  const prev = sel.value;
+  sel.innerHTML = list.map(c => `<option value="${c.id}">${esc(containerDisplayLabel(c))}</option>`).join('');
+  if (list.some(c => String(c.id) === prev)) sel.value = prev;
+  else if (list.some(c => c.id === 8)) sel.value = '8';
+  onContainerSelected();
+}
+
+function onContainerSelected() {
+  const cid = parseInt(el('box-select').value, 10);
+  if (isNaN(cid)) return;
+  const m = containerMeta(cid);
+  el('rate-target-title').textContent = containerDisplayLabel(m);
+  const ovList = (CONTAINER_STATE && CONTAINER_STATE.overriddenIds) || [];
+  const isOv = ovList.includes(cid);
+  const badge = el('rate-override-badge');
+  badge.className = 'badge ' + (isOv ? 'ok' : '');
+  badge.textContent = isOv ? 'Custom Override Active' : 'Built-in Default';
+  const cfg = (CONTAINER_STATE && CONTAINER_STATE.perType && CONTAINER_STATE.perType[String(cid)]) || m.defaultRates || {};
+  loadRateForm(cfg);
+}
+
+function loadRateForm(cfg) {
+  el('rate-gold').value = cfg.goldRate !== undefined ? cfg.goldRate : 18;
+  el('rate-gold-pity').value = cfg.goldPity !== undefined ? cfg.goldPity : 8;
+  el('rate-super').value = cfg.superRate !== undefined ? cfg.superRate : 3;
+  el('rate-super-pity').value = cfg.superPity !== undefined ? cfg.superPity : 25;
+  el('rate-allow-custom').checked = cfg.allowCustomShips !== false;
+  el('rate-use-stock').checked = !!cfg.useStock;
+  el('rate-gold-min').value = cfg.goldMin !== undefined ? cfg.goldMin : 200;
+  el('rate-gold-max').value = cfg.goldMax !== undefined ? cfg.goldMax : 800;
+  el('rate-coal-min').value = cfg.coalMin !== undefined ? cfg.coalMin : 20000;
+  el('rate-coal-max').value = cfg.coalMax !== undefined ? cfg.coalMax : 80000;
+  el('rate-steel-min').value = cfg.steelMin !== undefined ? cfg.steelMin : 5000;
+  el('rate-steel-max').value = cfg.steelMax !== undefined ? cfg.steelMax : 20000;
+  el('rate-fxp-min').value = cfg.freeXPMin !== undefined ? cfg.freeXPMin : 2000;
+  el('rate-fxp-max').value = cfg.freeXPMax !== undefined ? cfg.freeXPMax : 8000;
+  el('rate-cr-min').value = cfg.creditsMin !== undefined ? cfg.creditsMin : 500000;
+  el('rate-cr-max').value = cfg.creditsMax !== undefined ? cfg.creditsMax : 1500000;
+  el('rate-flag-min').value = cfg.flagCountMin !== undefined ? cfg.flagCountMin : 10;
+  el('rate-flag-max').value = cfg.flagCountMax !== undefined ? cfg.flagCountMax : 30;
+  el('rate-camo-min').value = cfg.camoCountMin !== undefined ? cfg.camoCountMin : 5;
+  el('rate-camo-max').value = cfg.camoCountMax !== undefined ? cfg.camoCountMax : 20;
+  el('rate-mod-min').value = cfg.modCountMin !== undefined ? cfg.modCountMin : 1;
+  el('rate-mod-max').value = cfg.modCountMax !== undefined ? cfg.modCountMax : 3;
+}
+
+function collectRateForm() {
+  return {
+    useStock: el('rate-use-stock').checked,
+    goldRate: parseFloat(el('rate-gold').value) || 0,
+    goldPity: parseInt(el('rate-gold-pity').value, 10) || 0,
+    superRate: parseFloat(el('rate-super').value) || 0,
+    superPity: parseInt(el('rate-super-pity').value, 10) || 0,
+    allowCustomShips: el('rate-allow-custom').checked,
+    goldMin: parseInt(el('rate-gold-min').value, 10) || 0,
+    goldMax: parseInt(el('rate-gold-max').value, 10) || 0,
+    coalMin: parseInt(el('rate-coal-min').value, 10) || 0,
+    coalMax: parseInt(el('rate-coal-max').value, 10) || 0,
+    steelMin: parseInt(el('rate-steel-min').value, 10) || 0,
+    steelMax: parseInt(el('rate-steel-max').value, 10) || 0,
+    freeXPMin: parseInt(el('rate-fxp-min').value, 10) || 0,
+    freeXPMax: parseInt(el('rate-fxp-max').value, 10) || 0,
+    creditsMin: parseInt(el('rate-cr-min').value, 10) || 0,
+    creditsMax: parseInt(el('rate-cr-max').value, 10) || 0,
+    flagCountMin: parseInt(el('rate-flag-min').value, 10) || 0,
+    flagCountMax: parseInt(el('rate-flag-max').value, 10) || 0,
+    camoCountMin: parseInt(el('rate-camo-min').value, 10) || 0,
+    camoCountMax: parseInt(el('rate-camo-max').value, 10) || 0,
+    modCountMin: parseInt(el('rate-mod-min').value, 10) || 0,
+    modCountMax: parseInt(el('rate-mod-max').value, 10) || 0,
+  };
+}
+
+function applyRatePreset(name) {
+  el('rate-use-stock').checked = false;
+  if (name === 'santa') {
+    el('rate-gold').value = 30; el('rate-gold-pity').value = 5;
+    el('rate-super').value = 8; el('rate-super-pity').value = 12;
+    el('rate-gold-min').value = 1000; el('rate-gold-max').value = 2500;
+    el('rate-coal-min').value = 30000; el('rate-coal-max').value = 100000;
+    el('rate-steel-min').value = 8000; el('rate-steel-max').value = 25000;
+  } else if (name === 'guaranteed') {
+    el('rate-gold').value = 100; el('rate-gold-pity').value = 1;
+    el('rate-super').value = 15; el('rate-super-pity').value = 7;
+  } else if (name === 'rich') {
+    el('rate-gold').value = 18; el('rate-gold-pity').value = 8;
+    el('rate-super').value = 3; el('rate-super-pity').value = 25;
+    el('rate-gold-min').value = 200; el('rate-gold-max').value = 800;
+    el('rate-coal-min').value = 20000; el('rate-coal-max').value = 80000;
+    el('rate-steel-min').value = 5000; el('rate-steel-max').value = 20000;
+  } else if (name === 'modest') {
+    el('rate-gold').value = 8; el('rate-gold-pity').value = 15;
+    el('rate-super').value = 1; el('rate-super-pity').value = 40;
+    el('rate-gold-min').value = 100; el('rate-gold-max').value = 500;
+    el('rate-coal-min').value = 5000; el('rate-coal-max').value = 20000;
+    el('rate-steel-min').value = 1000; el('rate-steel-max').value = 5000;
+  }
+}
+
+async function saveSelectedContainerRates(allChristmas) {
+  const cid = parseInt(el('box-select').value, 10);
+  if (isNaN(cid)) return;
+  const ids = allChristmas ? [6, 7, 8, 19, 51] : [cid];
+  const log = el('result-log');
+  log.className = 'logbox show';
+  log.textContent = 'Saving container drop rates...';
+  try {
+    CONTAINER_STATE = await api('/api/containers/rates', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ containerIds: ids, rates: collectRateForm() })
+    });
+    log.className = 'logbox show ok';
+    log.textContent = CONTAINER_STATE.message + (allChristmas ? '\nApplied to all 5 Christmas/New Year containers (#6, #7, #8, #19, #51).' : '');
+    onContainerSelected();
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Failed to save rates:\n' + e.message;
+  }
+}
+
+async function resetSelectedContainerRates() {
+  const cid = parseInt(el('box-select').value, 10);
+  if (isNaN(cid)) return;
+  const log = el('result-log');
+  try {
+    CONTAINER_STATE = await api('/api/containers/rates', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ resetIds: [cid] })
+    });
+    log.className = 'logbox show ok';
+    log.textContent = 'Reset container #' + cid + ' drop rates back to default.';
+    onContainerSelected();
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Reset failed:\n' + e.message;
+  }
+}
+
+async function addSelectedContainers() {
+  const cid = parseInt(el('box-select').value, 10);
+  const qty = parseInt(el('box-add-qty').value, 10);
+  if (isNaN(cid) || isNaN(qty) || qty < 1) return;
+  await quickAddContainers([{ id: cid, count: qty }]);
+}
+
+async function quickAddContainers(items) {
+  const log = el('result-log');
+  log.className = 'logbox show';
+  log.textContent = 'Adding containers to account...';
+  try {
+    const putOnBottom = el('box-put-top') ? !el('box-put-top').checked : false;
+    CONTAINER_STATE = await api('/api/containers/add', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ items, putOnBottom })
+    });
+    renderContainerQueue();
+    log.className = 'logbox show ok';
+    log.textContent = CONTAINER_STATE.message + '\nBackup: ' + CONTAINER_STATE.backup;
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Failed to add containers:\n' + e.message;
+  }
+}
+
+async function removeContainerType(cid, count) {
+  const log = el('result-log');
+  try {
+    CONTAINER_STATE = await api('/api/containers/remove', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ containerId: cid, count })
+    });
+    renderContainerQueue();
+    log.className = 'logbox show ok';
+    log.textContent = CONTAINER_STATE.message + '\nBackup: ' + CONTAINER_STATE.backup;
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Failed to remove container:\n' + e.message;
+  }
+}
+
+async function clearAllContainers() {
+  if (!confirm('Remove ALL queued containers from your account? (Automatic DB backup will be created first.)')) return;
+  const log = el('result-log');
+  try {
+    CONTAINER_STATE = await api('/api/containers/remove', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ clearAll: true })
+    });
+    renderContainerQueue();
+    log.className = 'logbox show ok';
+    log.textContent = CONTAINER_STATE.message + '\nBackup: ' + CONTAINER_STATE.backup;
+  } catch (e) {
+    log.className = 'logbox show err';
+    log.textContent = 'Failed to clear containers:\n' + e.message;
+  }
+}
+
+// ============================================================================
+// F-Key Special Mechanism (Combat Instructions / Alternative Firing Mode) UI
+// ============================================================================
+const FKEY_GROUP_LABELS = {
+  main: '🔫 Main Battery Buffs (主炮增益)',
+  secondary: '🛡 Secondary Battery Buffs (副炮增益)',
+  torpedo: '🚀 Torpedo Buffs (鱼雷增益)',
+  mobility: '⛵ Mobility & Concealment (机动与隐蔽)',
+  survival: '❤️ Survivability, Regen, AA & Consumables (生存、回血、防空与消耗品)',
+  carrier: '✈ Carrier / Aircraft Buffs (航母舰载机增益)',
+};
+
+function initFKeyUI() {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat) return;
+  FKEY_UI_BUILT = true;
+
+  // Icon theme dropdown
+  el('fk-inst-icon').innerHTML = (fcat.iconModes || []).map(m =>
+    `<option value="${esc(m.key)}">${esc(m.label)}</option>`
+  ).join('');
+
+  // Preset buttons
+  el('fkey-inst-presets').innerHTML = ((fcat.presets && fcat.presets.instructions) || []).map(p =>
+    `<button type="button" class="sm gold" onclick="applyFKeyPreset('instructions','${esc(p.id)}')">${esc(p.label)}</button>`
+  ).join('');
+  el('fkey-burst-presets').innerHTML = ((fcat.presets && fcat.presets.burst) || []).map(p =>
+    `<button type="button" class="sm gold" onclick="applyFKeyPreset('burst','${esc(p.id)}')">${esc(p.label)}</button>`
+  ).join('');
+
+  // Render 11 Trigger Conditions
+  el('fk-triggers-container').innerHTML = (fcat.triggers || []).map(t => {
+    const stepHtml = t.hasStep
+      ? `<label class="field">Step (每步长)<input id="fk-trig-step-${t.key}" type="number" min="1" step="500" value="${t.defaultStep || 2000}" oninput="updateFKeySummary()"></label>`
+      : `<div class="muted" style="font-size:11px;text-align:right;">${esc(t.unit || '')}</div>`;
+    return `
+      <div class="trig-row" id="fk-trig-row-${t.key}">
+        <div><strong style="font-size:12px;">${esc(t.label)}</strong>${t.hasStep ? `<div class="muted" style="font-size:11px;">${esc(t.unit || '')}</div>` : ''}</div>
+        <label class="field">Progress %<input id="fk-trig-${t.key}" type="number" min="0" max="100" step="0.5" value="0" oninput="updateFKeySummary()"></label>
+        ${stepHtml}
+      </div>
+    `;
+  }).join('');
+
+  // Render grouped Instruction Buffs
+  function renderBuffGroups(buffs, prefix) {
+    const order = ['main', 'secondary', 'torpedo', 'mobility', 'survival', 'carrier'];
+    return order.map(grp => {
+      const items = buffs.filter(b => b.group === grp);
+      if (!items.length) return '';
+      const cells = items.map(b => {
+        if (b.kind === 'bool') {
+          return `
+            <div class="buff-item" id="${prefix}-wrap-${b.key}">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);cursor:pointer;">
+                <input id="${prefix}-${b.key}" type="checkbox" style="width:auto;" onchange="updateFKeySummary()">
+                <span>${esc(b.label)}</span>
+              </label>
+              <div class="bhint">${esc(b.hint || '')}</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="buff-item" id="${prefix}-wrap-${b.key}">
+            <label class="field">${esc(b.label)}
+              <input id="${prefix}-${b.key}" type="number" min="${b.min}" max="${b.max}" step="${b.step}" value="${b.default}" oninput="updateFKeySummary()">
+            </label>
+            <div class="bhint">${esc(b.hint || '')}</div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent);margin:6px 0;">${FKEY_GROUP_LABELS[grp] || grp}</div>
+          <div class="grid">${cells}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  el('fk-inst-buffs-container').innerHTML = renderBuffGroups(fcat.instructionBuffs || [], 'fk-ib');
+  el('fk-burst-buffs-container').innerHTML = renderBuffGroups(fcat.burstBuffs || [], 'fk-bb');
+  setFKeyMode('none');
+}
+
+function setFKeyMode(mode) {
+  if (mode === 'burst' && BUILDER_MODE === 'carrier') mode = 'none';
+  FKEY_MODE = (mode === 'instructions' || mode === 'burst') ? mode : 'none';
+  if (el('fkey-btn-none')) el('fkey-btn-none').className = 'fkey-mode-btn' + (FKEY_MODE === 'none' ? ' active-none' : '');
+  if (el('fkey-btn-inst')) el('fkey-btn-inst').className = 'fkey-mode-btn' + (FKEY_MODE === 'instructions' ? ' active-inst' : '');
+  if (el('fkey-btn-burst')) el('fkey-btn-burst').className = 'fkey-mode-btn' + (FKEY_MODE === 'burst' ? ' active-burst' : '');
+  if (el('fkey-inst-panel')) el('fkey-inst-panel').style.display = (FKEY_MODE === 'instructions') ? 'block' : 'none';
+  if (el('fkey-burst-panel')) el('fkey-burst-panel').style.display = (FKEY_MODE === 'burst') ? 'block' : 'none';
+  updateFKeySummary();
+}
+
+function resetFKeyBuffs(mode) {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat) return;
+  if (mode === 'instructions') {
+    (fcat.instructionBuffs || []).forEach(b => {
+      const inp = el('fk-ib-' + b.key);
+      if (!inp) return;
+      if (b.kind === 'bool') inp.checked = false;
+      else inp.value = b.default;
+    });
+  } else if (mode === 'burst') {
+    (fcat.burstBuffs || []).forEach(b => {
+      const inp = el('fk-bb-' + b.key);
+      if (!inp) return;
+      inp.value = b.default;
+    });
+  }
+  updateFKeySummary();
+}
+
+function applyFKeyPreset(mode, presetId) {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat || !fcat.presets || !fcat.presets[mode]) return;
+  const p = fcat.presets[mode].find(x => x.id === presetId);
+  if (!p) return;
+  if (mode === 'instructions') {
+    loadFKeyState({ mode: 'instructions', instructions: p.data });
+  } else {
+    loadFKeyState({ mode: 'burst', burst: p.data });
+  }
+}
+
+function loadFKeyState(fk) {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat) return;
+  if (!FKEY_UI_BUILT) initFKeyUI();
+  const cfg = fk || { mode: 'none' };
+  const mode = (cfg.mode === 'instructions' || cfg.mode === 'burst') ? cfg.mode : 'none';
+
+  // Reset all fields to neutral defaults first
+  el('fk-inst-name').value = '';
+  el('fk-inst-icon').value = 'main_gun_accuracy';
+  el('fk-inst-dur').value = 30;
+  el('fk-inst-delay').value = 45;
+  el('fk-inst-dec-cnt').value = 4;
+  el('fk-inst-dec-per').value = 1;
+  el('fk-inst-init').value = 0;
+  el('fk-inst-auto').checked = false;
+  (fcat.triggers || []).forEach(t => {
+    if (el('fk-trig-' + t.key)) el('fk-trig-' + t.key).value = 0;
+    if (t.hasStep && el('fk-trig-step-' + t.key)) el('fk-trig-step-' + t.key).value = t.defaultStep || 2000;
+  });
+  resetFKeyBuffs('instructions');
+
+  el('fk-burst-shots').value = 3;
+  el('fk-burst-interval').value = 1.5;
+  el('fk-burst-reload').value = 35;
+  resetFKeyBuffs('burst');
+
+  if (mode === 'instructions' && cfg.instructions) {
+    const ins = cfg.instructions;
+    el('fk-inst-name').value = ins.customName || '';
+    if (ins.rageModeName) el('fk-inst-icon').value = ins.rageModeName;
+    if (ins.boostDuration !== undefined) el('fk-inst-dur').value = ins.boostDuration;
+    if (ins.decrementDelay !== undefined) el('fk-inst-delay').value = ins.decrementDelay;
+    if (ins.decrementCount !== undefined) el('fk-inst-dec-cnt').value = ins.decrementCount;
+    if (ins.decrementPeriod !== undefined) el('fk-inst-dec-per').value = ins.decrementPeriod;
+    if (ins.initialProgress !== undefined) el('fk-inst-init').value = ins.initialProgress;
+    el('fk-inst-auto').checked = !!ins.isAutoUsage;
+    const mods = ins.modifiers || {};
+    (fcat.instructionBuffs || []).forEach(b => {
+      const inp = el('fk-ib-' + b.key);
+      if (!inp || mods[b.key] === undefined) return;
+      if (b.kind === 'bool') inp.checked = !!mods[b.key];
+      else inp.value = mods[b.key];
+    });
+    const trigs = ins.triggers || {};
+    (fcat.triggers || []).forEach(t => {
+      const tv = trigs[t.key];
+      if (tv === undefined) return;
+      if (t.hasStep && typeof tv === 'object' && tv !== null) {
+        el('fk-trig-' + t.key).value = tv.progress || 0;
+        el('fk-trig-step-' + t.key).value = tv.step || t.defaultStep || 2000;
+      } else {
+        el('fk-trig-' + t.key).value = tv || 0;
+      }
+    });
+  } else if (mode === 'burst' && cfg.burst) {
+    const br = cfg.burst;
+    if (br.shotsCount !== undefined) el('fk-burst-shots').value = br.shotsCount;
+    if (br.burstReloadTime !== undefined) el('fk-burst-interval').value = br.burstReloadTime;
+    if (br.fullReloadTime !== undefined) el('fk-burst-reload').value = br.fullReloadTime;
+    const mods = br.modifiers || {};
+    (fcat.burstBuffs || []).forEach(b => {
+      const inp = el('fk-bb-' + b.key);
+      if (!inp || mods[b.key] === undefined) return;
+      inp.value = mods[b.key];
+    });
+  }
+  setFKeyMode(mode);
+}
+
+function collectFKeyState() {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat || FKEY_MODE === 'none') return { mode: 'none' };
+  if (FKEY_MODE === 'burst') {
+    const mods = {};
+    (fcat.burstBuffs || []).forEach(b => {
+      const inp = el('fk-bb-' + b.key);
+      if (!inp) return;
+      const v = parseFloat(inp.value);
+      if (isNaN(v)) return;
+      if (b.kind === 'mult' ? Math.abs(v - 1.0) > 1e-4 : v > 1e-4) mods[b.key] = v;
+    });
+    return {
+      mode: 'burst',
+      burst: {
+        shotsCount: parseInt(el('fk-burst-shots').value, 10) || 3,
+        burstReloadTime: parseFloat(el('fk-burst-interval').value) || 1.5,
+        fullReloadTime: parseFloat(el('fk-burst-reload').value) || 35.0,
+        modifiers: mods,
+      },
+    };
+  }
+  const mods = {};
+  (fcat.instructionBuffs || []).forEach(b => {
+    const inp = el('fk-ib-' + b.key);
+    if (!inp) return;
+    if (b.kind === 'bool') {
+      if (inp.checked) mods[b.key] = true;
+    } else {
+      const v = parseFloat(inp.value);
+      if (isNaN(v)) return;
+      if (b.kind === 'mult' ? Math.abs(v - 1.0) > 1e-4 : v > 1e-6) mods[b.key] = v;
+    }
+  });
+  const trigs = {};
+  (fcat.triggers || []).forEach(t => {
+    const inp = el('fk-trig-' + t.key);
+    if (!inp) return;
+    const p = parseFloat(inp.value) || 0;
+    if (p <= 0) return;
+    if (t.hasStep) {
+      const st = parseFloat(el('fk-trig-step-' + t.key).value) || t.defaultStep || 2000;
+      trigs[t.key] = { progress: p, step: st };
+    } else {
+      trigs[t.key] = p;
+    }
+  });
+  return {
+    mode: 'instructions',
+    instructions: {
+      customName: el('fk-inst-name').value.trim(),
+      rageModeName: el('fk-inst-icon').value,
+      boostDuration: parseFloat(el('fk-inst-dur').value) || 30,
+      decrementDelay: parseFloat(el('fk-inst-delay').value) || 0,
+      decrementCount: parseFloat(el('fk-inst-dec-cnt').value) || 0,
+      decrementPeriod: parseFloat(el('fk-inst-dec-per').value) || 1,
+      initialProgress: parseFloat(el('fk-inst-init').value) || 0,
+      isAutoUsage: el('fk-inst-auto').checked,
+      modifiers: mods,
+      triggers: trigs,
+    },
+  };
+}
+
+function updateFKeySummary() {
+  const fcat = CATALOG && CATALOG.fKeyCatalog;
+  if (!fcat || !FKEY_UI_BUILT) return;
+  const badge = el('fkey-summary-badge');
+
+  // Highlight active triggers & buffs
+  let trigCnt = 0;
+  (fcat.triggers || []).forEach(t => {
+    const inp = el('fk-trig-' + t.key);
+    const row = el('fk-trig-row-' + t.key);
+    const active = inp && (parseFloat(inp.value) || 0) > 0;
+    if (active) trigCnt++;
+    if (row) row.className = 'trig-row' + (active ? ' modified' : '');
+  });
+  if (el('fk-trig-badge')) {
+    el('fk-trig-badge').textContent = trigCnt + ' active';
+    el('fk-trig-badge').className = 'badge ' + (trigCnt > 0 ? 'ok' : 'warn');
+  }
+
+  let ibCnt = 0;
+  (fcat.instructionBuffs || []).forEach(b => {
+    const inp = el('fk-ib-' + b.key);
+    const wrap = el('fk-ib-wrap-' + b.key);
+    const active = inp && (b.kind === 'bool' ? inp.checked : (b.kind === 'mult' ? Math.abs((parseFloat(inp.value) || 1) - 1.0) > 1e-4 : (parseFloat(inp.value) || 0) > 1e-6));
+    if (active) ibCnt++;
+    if (wrap) wrap.className = 'buff-item' + (active ? ' modified' : '');
+  });
+  if (el('fk-inst-buff-badge')) {
+    el('fk-inst-buff-badge').textContent = ibCnt + ' active';
+    el('fk-inst-buff-badge').className = 'badge ' + (ibCnt > 0 ? 'ok' : 'warn');
+  }
+
+  let bbCnt = 0;
+  (fcat.burstBuffs || []).forEach(b => {
+    const inp = el('fk-bb-' + b.key);
+    const wrap = el('fk-bb-wrap-' + b.key);
+    const active = inp && (b.kind === 'mult' ? Math.abs((parseFloat(inp.value) || 1) - 1.0) > 1e-4 : (parseFloat(inp.value) || 0) > 1e-4);
+    if (active) bbCnt++;
+    if (wrap) wrap.className = 'buff-item' + (active ? ' modified' : '');
+  });
+  if (el('fk-burst-buff-badge')) {
+    el('fk-burst-buff-badge').textContent = bbCnt + ' active';
+    el('fk-burst-buff-badge').className = 'badge ' + (bbCnt > 0 ? 'ok' : '');
+  }
+
+  if (FKEY_MODE === 'none') {
+    badge.className = 'badge';
+    badge.textContent = 'Disabled';
+  } else if (FKEY_MODE === 'instructions') {
+    badge.className = 'badge ok';
+    badge.textContent = `⚡ Combat Instructions · ${trigCnt} triggers · ${ibCnt} buffs`;
+  } else {
+    const sc = parseInt(el('fk-burst-shots').value, 10) || 3;
+    const itv = parseFloat(el('fk-burst-interval').value) || 1.5;
+    const cd = parseFloat(el('fk-burst-reload').value) || 35;
+    badge.className = 'badge warn';
+    badge.textContent = `🔥 Burst Fire · ${sc}× @ ${itv}s / ${cd}s CD · ${bbCnt} buffs`;
   }
 }
 

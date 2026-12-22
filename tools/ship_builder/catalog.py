@@ -23,8 +23,11 @@ STOCK_DUMP_PATH = os.path.join(DATA, 'stock_weapon_catalog.json')
 REGISTRY_PATH = os.path.join(DATA, 'custom-ships-registry.json')
 CUSTOM_OFFERS_PATH = os.path.join(DATA, 'custom-armory-offers.json')
 CUSTOM_CONSUMABLES_PATH = os.path.join(DATA, 'custom-consumables.json')
+CUSTOM_COMBAT_ORDERS_PATH = os.path.join(DATA, 'custom-combat-orders.json')
+CUSTOM_CONTAINERS_PATH = os.path.join(DATA, 'custom-containers.json')
 OFFLINE_SHIPS_PATH = os.path.join(CLIENT, 'content', 'offline_ships.json')
 MO_PATH = os.path.join(CLIENT, 'texts', 'zh_cn', 'LC_MESSAGES', 'global.mo')
+RES_MO_EN_PATH = os.path.join(SERVER, 'client', 'bin', '1219756', 'res', 'texts', 'en', 'LC_MESSAGES', 'global.mo')
 
 # All 11 stock consumables supported by WoWS 0.7.12 client & server (arena_consumables.py)
 CONSUMABLE_CATALOG = [
@@ -373,6 +376,383 @@ TORPEDO_FORMATIONS = [
 ]
 TORPEDO_FORMATION_MAX = {f['key']: f['maxPlanes'] for f in TORPEDO_FORMATIONS}
 
+# Authentic WoWS 0.7.12 Main & Secondary Dispersion Formula Presets (taperDistM in meters)
+DISPERSION_PRESETS = {
+    'main': [
+        {
+            'key': 'dd',
+            'label': u'驱逐舰/藏王 (7.5×R + 15)',
+            'values': {'sigma': 2.0, 'idealRadius': 8.0, 'minRadius': 0.5, 'idealDistance': 1000.0,
+                       'taperDistM': 4000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.5,
+                       'radiusOnMax': 0.6, 'normal': True},
+        },
+        {
+            'key': 'ca',
+            'label': u'标准巡洋舰 (6.9×R + 33)',
+            'values': {'sigma': 2.05, 'idealRadius': 8.0, 'minRadius': 1.1, 'idealDistance': 1000.0,
+                       'taperDistM': 4000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.5,
+                       'radiusOnMax': 0.6, 'normal': True},
+        },
+        {
+            'key': 'bc',
+            'label': u'大巡/战巡 (8.4×R + 48)',
+            'values': {'sigma': 2.05, 'idealRadius': 10.0, 'minRadius': 1.6, 'idealDistance': 1000.0,
+                       'taperDistM': 4000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.5,
+                       'radiusOnMax': 0.6, 'normal': True},
+        },
+        {
+            'key': 'stalingrad',
+            'label': u'斯大林格勒 (8.4×R + 48 · 2.65σ)',
+            'values': {'sigma': 2.65, 'idealRadius': 10.0, 'minRadius': 1.6, 'idealDistance': 1000.0,
+                       'taperDistM': 4000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.5,
+                       'radiusOnMax': 0.6, 'normal': True},
+        },
+        {
+            'key': 'ijn_bb',
+            'label': u'日系战列/大和 (7.2×R + 84)',
+            'values': {'sigma': 2.1, 'idealRadius': 10.0, 'minRadius': 2.8, 'idealDistance': 1000.0,
+                       'taperDistM': 5000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.6,
+                       'radiusOnMax': 0.8, 'normal': True},
+        },
+        {
+            'key': 'us_bb',
+            'label': u'美/德/英/法战列 (10×R + 60)',
+            'values': {'sigma': 1.9, 'idealRadius': 12.0, 'minRadius': 2.0, 'idealDistance': 1000.0,
+                       'taperDistM': 5000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.5,
+                       'radiusOnMax': 0.6, 'normal': True},
+        },
+        {
+            'key': 'laser',
+            'label': u'激光精准散布 (1.8×R + 6 · 3.0σ)',
+            'values': {'sigma': 3.0, 'idealRadius': 2.0, 'minRadius': 0.2, 'idealDistance': 1000.0,
+                       'taperDistM': 4000.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.3,
+                       'radiusOnMax': 0.4, 'normal': True},
+        },
+    ],
+    'secondary': [
+        {
+            'key': 'sec_std',
+            'label': u'标准副炮 (57×R + 30)',
+            'values': {'sigma': 1.0, 'idealRadius': 20.0, 'minRadius': 1.0, 'idealDistance': 333.333,
+                       'taperDistM': 0.0, 'delim': 0.6, 'radiusOnZero': 0.1, 'radiusOnDelim': 0.8,
+                       'radiusOnMax': 1.0, 'normal': True},
+        },
+        {
+            'key': 'sec_mass',
+            'label': u'马萨诸塞副炮 (33×R + 30)',
+            'values': {'sigma': 1.0, 'idealRadius': 12.0, 'minRadius': 1.0, 'idealDistance': 333.333,
+                       'taperDistM': 0.0, 'delim': 0.6, 'radiusOnZero': 0.1, 'radiusOnDelim': 0.8,
+                       'radiusOnMax': 1.0, 'normal': True},
+        },
+        {
+            'key': 'sec_gz',
+            'label': u'齐柏林极准副炮 (8.4×R + 48)',
+            'values': {'sigma': 1.0, 'idealRadius': 10.0, 'minRadius': 1.6, 'idealDistance': 1000.0,
+                       'taperDistM': 0.0, 'delim': 0.5, 'radiusOnZero': 0.4, 'radiusOnDelim': 0.8,
+                       'radiusOnMax': 1.0, 'normal': True},
+        },
+        {
+            'key': 'sec_laser',
+            'label': u'激光副炮 (2.7×R + 9 · 2.5σ)',
+            'values': {'sigma': 2.5, 'idealRadius': 3.0, 'minRadius': 0.3, 'idealDistance': 1000.0,
+                       'taperDistM': 0.0, 'delim': 0.5, 'radiusOnZero': 0.2, 'radiusOnDelim': 0.3,
+                       'radiusOnMax': 0.4, 'normal': True},
+        },
+    ],
+}
+
+
+def _norm_disp_for_ui(disp_dict, is_sec=False):
+    d = disp_dict if isinstance(disp_dict, dict) else {}
+    ideal_r = float(d.get('idealRadius', 20.0 if is_sec else 10.0))
+    min_r = float(d.get('minRadius', 1.0 if is_sec else 1.5))
+    ideal_d = max(1.0, float(d.get('idealDistance', 333.333 if is_sec else 1000.0)))
+    slope_a = round(1000.0 * (ideal_r - min_r) / ideal_d, 3)
+    intercept_k = round(30.0 * min_r, 2)
+    return {
+        'sigma': round(float(d.get('sigma', 1.0 if is_sec else 2.0)), 3),
+        'slopeA': slope_a,
+        'interceptK': intercept_k,
+        'idealRadius': round(ideal_r, 3),
+        'minRadius': round(min_r, 3),
+        'idealDistance': round(ideal_d, 3),
+        'taperDistM': round(float(d.get('taperDist', 0.0 if is_sec else 133.3333)) * 30.0, 1),
+        'delim': round(float(d.get('delim', 0.6 if is_sec else 0.5)), 3),
+        'radiusOnZero': round(float(d.get('radiusOnZero', 0.1 if is_sec else 0.2)), 3),
+        'radiusOnDelim': round(float(d.get('radiusOnDelim', 0.8 if is_sec else 0.5)), 3),
+        'radiusOnMax': round(float(d.get('radiusOnMax', 1.0 if is_sec else 0.6)), 3),
+        'normal': bool(d.get('normal', True)),
+    }
+
+# F-Key (Combat Instructions / Alternative Firing Mode) Catalog Metadata
+FKEY_ICON_MODES = [
+    {'key': 'main_gun_accuracy', 'panelShip': 'PJSB111', 'label': u'主炮精度图标 (萨摩 / Main Battery Accuracy)'},
+    {'key': 'main_gun_dist_accuracy', 'panelShip': 'PRSB111', 'label': u'主炮射程与精度图标 (乌沙科夫 / Range & Accuracy)'},
+    {'key': 'atba_firepower', 'panelShip': 'PGSB111', 'label': u'副炮火力图标 (汉诺威 / Secondary Firepower)'},
+    {'key': 'survivability', 'panelShip': 'PASB111', 'label': u'生存与防空图标 (缅因 / Survivability & AA)'},
+    {'key': 'he_penetration_boost', 'panelShip': 'PASC011', 'label': u'高爆弹幕图标 (杰克逊维尔 / HE Penetration)'},
+    {'key': 'consumables_reload_boost', 'panelShip': 'PISB011', 'label': u'航速与消耗品图标 (沉舰者 / Speed & Consumables)'},
+]
+
+# Every live battle modifier supported by arena_superships + duel/fleet/effects/fire/vision/air
+FKEY_INSTRUCTION_BUFFS = [
+    # Main Battery
+    {'key': 'GMShotDelay', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 3.0, 'step': 0.05,
+     'label': u'主炮装填时间倍率 (Main Reload)', 'hint': u'0.5 = 装填减半(2×射速), 0.7 = -30%'},
+    {'key': 'GMMaxDist', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'主炮射程倍率 (Main Range)', 'hint': u'1.2 = +20% 射程'},
+    {'key': 'GMIdealRadius', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 2.0, 'step': 0.05,
+     'label': u'主炮散布半径倍率 (Main Dispersion)', 'hint': u'0.65 = 散布缩小 35% (越小越准)'},
+    {'key': 'GMSigma', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.1,
+     'label': u'主炮 Sigma 倍率 (Main Sigma)', 'hint': u'1.5 = Sigma ×1.5 (落弹更集中)'},
+    {'key': 'GMDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'主炮全弹种伤害倍率 (Main All Damage)', 'hint': u'1.5 = +50% 伤害'},
+    {'key': 'GMHEDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'主炮 HE 伤害倍率 (Main HE Damage)', 'hint': u'1.3 = +30% HE 伤害'},
+    {'key': 'GMAPDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'主炮 AP 伤害倍率 (Main AP Damage)', 'hint': u'1.5 = +50% AP 伤害'},
+    {'key': 'GMPenetrationCoeffHE', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.05,
+     'label': u'主炮 HE 穿深倍率 (Main HE Pen)', 'hint': u'1.4 = +40% HE 穿深'},
+    {'key': 'artilleryKruppMultiplier', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.1,
+     'label': u'主炮 AP 穿深/Krupp 倍率 (Main AP Pen)', 'hint': u'2.0 = 2× AP 穿深'},
+    {'key': 'GMBurnProbCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 5.0, 'step': 0.1,
+     'label': u'主炮点火率倍率 (Main Fire Chance)', 'hint': u'2.0 = 2× 点火率'},
+    {'key': 'GMShellSpeed', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 2.5, 'step': 0.05,
+     'label': u'主炮炮弹初速倍率 (Main Shell Velocity)', 'hint': u'1.25 = +25% 弹速 (最高2500m/s)'},
+
+    # Secondary Battery
+    {'key': 'GSShotDelay', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 3.0, 'step': 0.05,
+     'label': u'副炮装填时间倍率 (Sec Reload)', 'hint': u'0.6 = -40% 装填时间'},
+    {'key': 'GSMaxDist', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'副炮射程倍率 (Sec Range)', 'hint': u'1.25 = +25% 副炮射程'},
+    {'key': 'GSIdealRadius', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 2.0, 'step': 0.05,
+     'label': u'副炮散布半径倍率 (Sec Dispersion)', 'hint': u'0.5 = 副炮散布缩小 50%'},
+    {'key': 'GSDamageCoeff', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'副炮伤害倍率 (Sec Damage)', 'hint': u'1.5 = +50% 副炮伤害'},
+    {'key': 'GSPenetrationCoeffHE', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.05,
+     'label': u'副炮 HE 穿深倍率 (Sec HE Pen)', 'hint': u'1.5 = +50% 副炮穿深'},
+    {'key': 'GSBurnProbCoeff', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 5.0, 'step': 0.1,
+     'label': u'副炮点火率倍率 (Sec Fire Chance)', 'hint': u'2.0 = 2× 副炮点火率'},
+
+    # Torpedoes
+    {'key': 'GTShotDelay', 'group': 'torpedo', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 3.0, 'step': 0.05,
+     'label': u'鱼雷装填时间倍率 (Torp Reload)', 'hint': u'0.5 = 鱼雷装填减半'},
+    {'key': 'GTDamageCoeff', 'group': 'torpedo', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'鱼雷伤害倍率 (Torp Damage)', 'hint': u'1.5 = +50% 鱼雷标伤'},
+    {'key': 'GTSpeedCoeff', 'group': 'torpedo', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'鱼雷航速倍率 (Torp Speed)', 'hint': u'1.3 = +30% 雷速'},
+    {'key': 'GTDistCoeff', 'group': 'torpedo', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'鱼雷射程倍率 (Torp Range)', 'hint': u'1.3 = +30% 鱼雷射程'},
+    {'key': 'GTFloodProbCoeff', 'group': 'torpedo', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 5.0, 'step': 0.1,
+     'label': u'鱼雷进水率倍率 (Torp Flood Chance)', 'hint': u'2.0 = 2× 进水率'},
+
+    # Mobility & Concealment
+    {'key': 'speedCoef', 'group': 'mobility', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'战舰航速倍率 (Ship Speed)', 'hint': u'1.25 = +25% 航速'},
+    {'key': 'rudderTimeCoef', 'group': 'mobility', 'kind': 'mult', 'default': 1.0, 'min': 0.1, 'max': 2.0, 'step': 0.05,
+     'label': u'转舵时间倍率 (Rudder Shift Time)', 'hint': u'0.5 = 转舵时间减半(更灵活)'},
+    {'key': 'engineAccelCoef', 'group': 'mobility', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.1,
+     'label': u'引擎加减速倍率 (Engine Acceleration)', 'hint': u'2.0 = 2× 弹射起步加速'},
+    {'key': 'visibilityCoef', 'group': 'mobility', 'kind': 'mult', 'default': 1.0, 'min': 0.1, 'max': 2.0, 'step': 0.05,
+     'label': u'隐蔽距离倍率 (Detectability)', 'hint': u'0.75 = 隐蔽距离 -25%'},
+
+    # Survivability, Healing, AA & Consumables
+    {'key': 'incomingDamageCoef', 'group': 'survival', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 2.0, 'step': 0.05,
+     'label': u'所受直伤倍率 (Incoming Direct Damage)', 'hint': u'0.6 = 直伤减免 40%'},
+    {'key': 'vulnerabilityBurn', 'group': 'survival', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 2.0, 'step': 0.05,
+     'label': u'所受起火伤害倍率 (Fire Damage Taken)', 'hint': u'0.35 = 起火伤害 -65%'},
+    {'key': 'vulnerabilityFlood', 'group': 'survival', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 2.0, 'step': 0.05,
+     'label': u'所受进水伤害倍率 (Flood Damage Taken)', 'hint': u'0.35 = 进水伤害 -65%'},
+    {'key': 'regenHPPerSec', 'group': 'survival', 'kind': 'num', 'default': 0.0, 'min': 0.0, 'max': 0.15, 'step': 0.005,
+     'label': u'持续每秒回血比例 (HP Regen /s)', 'hint': u'0.01 = 1%/秒, 0.02 = 2%/秒'},
+    {'key': 'AAAuraDamage', 'group': 'survival', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 10.0, 'step': 0.1,
+     'label': u'防空持续伤害倍率 (AA Aura DPS)', 'hint': u'2.0 = 2× 防空秒伤'},
+    {'key': 'allConsumableReloadTime', 'group': 'survival', 'kind': 'mult', 'default': 1.0, 'min': 0.1, 'max': 2.0, 'step': 0.05,
+     'label': u'消耗品冷却时间倍率 (Consumables CD)', 'hint': u'0.7 = 消耗品冷却 -30%'},
+    {'key': 'instantConsumableCooldownSec', 'group': 'survival', 'kind': 'num', 'default': 0.0, 'min': 0.0, 'max': 180.0, 'step': 5.0,
+     'label': u'激活时立即减少消耗品冷却 (秒)', 'hint': u'例: 30 = 按F立即缩减冷却30秒'},
+    {'key': 'instantRepairAll', 'group': 'survival', 'kind': 'bool', 'default': False,
+     'label': u'激活时立即灭火/止漏/修配件 (Instant DCP)', 'hint': u'按F瞬间清除火灾、进水和损坏配件'},
+
+    # Carrier / Aircraft
+    {'key': 'aircraftSpeedCoef', 'group': 'carrier', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'舰载机飞行速度倍率 (Aircraft Speed)', 'hint': u'1.25 = +25% 飞行速度'},
+    {'key': 'aircraftPrepCoef', 'group': 'carrier', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 2.0, 'step': 0.05,
+     'label': u'舰载机整备时间倍率 (Aircraft Prep Time)', 'hint': u'0.5 = 整备时间减半'},
+    {'key': 'aircraftDamageCoef', 'group': 'carrier', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.1,
+     'label': u'空投炸弹/鱼雷伤害倍率 (Air Ordnance Damage)', 'hint': u'1.5 = +50% 航弹与空投雷伤害'},
+]
+
+FKEY_BURST_BUFFS = [
+    {'key': 'GMIdealRadius', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.05, 'max': 2.0, 'step': 0.05,
+     'label': u'连发散布半径倍率 (Burst Dispersion)', 'hint': u'0.75 = 散布缩小 25%'},
+    {'key': 'GMSigma', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.1,
+     'label': u'连发 Sigma 倍率 (Burst Sigma)', 'hint': u'1.3 = Sigma ×1.3'},
+    {'key': 'GMDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'连发主炮全弹种伤害倍率 (All Shell Damage)', 'hint': u'1.5 = +50% 伤害 (如汉弗莱斯)'},
+    {'key': 'GMHEDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'连发 HE 伤害倍率 (Burst HE Damage)', 'hint': u'1.3 = +30% HE 伤害'},
+    {'key': 'GMAPDamageCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'连发 AP 伤害倍率 (Burst AP Damage)', 'hint': u'1.5 = +50% AP 伤害 (如埃德加)'},
+    {'key': 'GMPenetrationCoeffHE', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.05,
+     'label': u'连发 HE 穿深倍率 (Burst HE Pen)', 'hint': u'1.25 = +25% HE 穿深 (如孔代/佐尔基)'},
+    {'key': 'artilleryKruppMultiplier', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.1,
+     'label': u'连发 AP 穿深/Krupp 倍率 (Burst AP Pen)', 'hint': u'2.0 = 2× AP 穿深 (如埃德加)'},
+    {'key': 'GMBurnProbCoeff', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.0, 'max': 5.0, 'step': 0.1,
+     'label': u'连发点火率倍率 (Burst Fire Chance)', 'hint': u'2.0 = 2× 点火率'},
+    {'key': 'GMShellSpeed', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 2.5, 'step': 0.05,
+     'label': u'连发炮弹初速倍率 (Burst Shell Velocity)', 'hint': u'1.2 = +20% 弹速'},
+    {'key': 'GMMaxDist', 'group': 'main', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'连发主炮射程倍率 (Burst Range Mult)', 'hint': u'1.1 = +10% 射程'},
+    {'key': 'GMMaxDistAbsoluteCap', 'group': 'main', 'kind': 'num', 'default': 0.0, 'min': 0.0, 'max': 40000.0, 'step': 500.0,
+     'label': u'连发最大射程绝对上限 (米, 0=不限)', 'hint': u'如 12000 = 限制连发最远12公里 (如夔/鞍马)'},
+    {'key': 'GSShotDelay', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.1, 'max': 3.0, 'step': 0.05,
+     'label': u'连发态副炮装填倍率 (Sec Reload)', 'hint': u'开启连发模式时的副炮装填'},
+    {'key': 'GSMaxDist', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 3.0, 'step': 0.05,
+     'label': u'连发态副炮射程倍率 (Sec Range)', 'hint': u'开启连发模式时的副炮射程'},
+    {'key': 'GSDamageCoeff', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.2, 'max': 5.0, 'step': 0.05,
+     'label': u'连发态副炮伤害倍率 (Sec Damage)', 'hint': u'开启连发模式时的副炮伤害'},
+    {'key': 'GSPenetrationCoeffHE', 'group': 'secondary', 'kind': 'mult', 'default': 1.0, 'min': 0.5, 'max': 5.0, 'step': 0.05,
+     'label': u'连发态副炮 HE 穿深倍率 (Sec HE Pen)', 'hint': u'1.25 = +25% 副炮穿深 (如孔代)'},
+]
+
+FKEY_TRIGGERS = [
+    {'key': 'main_gun_hit', 'hasStep': False, 'label': u'主炮命中敌舰 (Main Battery Hit)', 'unit': u'% / 发'},
+    {'key': 'atba_hit', 'hasStep': False, 'label': u'副炮命中敌舰 (Secondary Hit)', 'unit': u'% / 发'},
+    {'key': 'torpedo_hit', 'hasStep': False, 'label': u'鱼雷命中敌舰 (Torpedo Hit)', 'unit': u'% / 枚'},
+    {'key': 'bomb_hit', 'hasStep': False, 'label': u'航弹命中敌舰 (Bomb Hit)', 'unit': u'% / 枚'},
+    {'key': 'fire_or_flood', 'hasStep': False, 'label': u'造成起火或进水 (Fire / Flood Caused)', 'unit': u'% / 次'},
+    {'key': 'potential_damage', 'hasStep': True, 'defaultStep': 2000.0, 'label': u'受到潜在伤害 (Potential Damage)', 'unit': u'% / 每步长'},
+    {'key': 'damage_dealt', 'hasStep': True, 'defaultStep': 2000.0, 'label': u'造成伤害累计 (Damage Dealt)', 'unit': u'% / 每步长'},
+    {'key': 'damage_received', 'hasStep': True, 'defaultStep': 2000.0, 'label': u'承受实际伤害 (HP Damage Taken)', 'unit': u'% / 每步长'},
+    {'key': 'kill', 'hasStep': False, 'label': u'击沉敌舰 (Enemy Ship Sunk)', 'unit': u'% / 艘'},
+    {'key': 'plane_shot_down', 'hasStep': False, 'label': u'击落敌机 (Plane Shot Down)', 'unit': u'% / 架'},
+    {'key': 'passive_per_sec', 'hasStep': False, 'label': u'随时间自动蓄力 (Passive Charge)', 'unit': u'% / 秒'},
+]
+
+FKEY_PRESETS = {
+    'instructions': [
+        {
+            'id': 'satsuma', 'label': u'鹏 / 萨摩 (主炮精度 -35%)',
+            'data': {
+                'customName': u'即时校正主炮射击', 'rageModeName': 'main_gun_accuracy',
+                'boostDuration': 25.0, 'decrementDelay': 45.0, 'decrementCount': 4.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'GMIdealRadius': 0.65},
+                'triggers': {'main_gun_hit': 8.0},
+            },
+        },
+        {
+            'id': 'ushakov', 'label': u'乌沙科夫 (射程+10% 散布-30%)',
+            'data': {
+                'customName': u'即时重新校准主炮', 'rageModeName': 'main_gun_dist_accuracy',
+                'boostDuration': 25.0, 'decrementDelay': 50.0, 'decrementCount': 3.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'GMIdealRadius': 0.7, 'GMMaxDist': 1.1},
+                'triggers': {'main_gun_hit': 6.0, 'potential_damage': {'progress': 0.1, 'step': 2000.0}},
+            },
+        },
+        {
+            'id': 'hannover', 'label': u'汉诺威 (副炮射程+12% 装填-20%)',
+            'data': {
+                'customName': u'直接指挥副炮手', 'rageModeName': 'atba_firepower',
+                'boostDuration': 50.0, 'decrementDelay': 50.0, 'decrementCount': 2.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'GSShotDelay': 0.8, 'GSMaxDist': 1.12},
+                'triggers': {'main_gun_hit': 10.0, 'atba_hit': 1.5},
+            },
+        },
+        {
+            'id': 'maine', 'label': u'缅因 (火水减伤65% 防空+25%)',
+            'data': {
+                'customName': u'即时解除威胁', 'rageModeName': 'survivability',
+                'boostDuration': 45.0, 'decrementDelay': 50.0, 'decrementCount': 5.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'vulnerabilityBurn': 0.35, 'vulnerabilityFlood': 0.35, 'AAAuraDamage': 1.25},
+                'triggers': {'main_gun_hit': 6.0},
+            },
+        },
+        {
+            'id': 'jacksonville', 'label': u'杰克逊维尔 (HE穿深 +40%)',
+            'data': {
+                'customName': u'高爆弹幕', 'rageModeName': 'he_penetration_boost',
+                'boostDuration': 40.0, 'decrementDelay': 30.0, 'decrementCount': 5.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'GMPenetrationCoeffHE': 1.4},
+                'triggers': {'main_gun_hit': 1.3},
+            },
+        },
+        {
+            'id': 'affondatore', 'label': u'沉舰者 (航速+10% 消耗品CD-10%)',
+            'data': {
+                'customName': u'消耗品操作准备', 'rageModeName': 'consumables_reload_boost',
+                'boostDuration': 60.0, 'decrementDelay': 60.0, 'decrementCount': 5.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {'speedCoef': 1.1, 'allConsumableReloadTime': 0.9},
+                'triggers': {'main_gun_hit': 3.5},
+            },
+        },
+        {
+            'id': 'overdrive', 'label': u'全能超载模板 (主炮/航速/回血/减伤)',
+            'data': {
+                'customName': u'全舰超载指令', 'rageModeName': 'main_gun_dist_accuracy',
+                'boostDuration': 30.0, 'decrementDelay': 45.0, 'decrementCount': 3.0, 'decrementPeriod': 1.0,
+                'initialProgress': 0.0, 'isAutoUsage': False,
+                'modifiers': {
+                    'GMShotDelay': 0.65, 'GMMaxDist': 1.2, 'GMIdealRadius': 0.65, 'GMDamageCoeff': 1.25,
+                    'speedCoef': 1.2, 'incomingDamageCoef': 0.75, 'regenHPPerSec': 0.01,
+                },
+                'triggers': {'main_gun_hit': 5.0, 'atba_hit': 1.0, 'torpedo_hit': 25.0, 'passive_per_sec': 1.0},
+            },
+        },
+    ],
+    'burst': [
+        {
+            'id': 'annapolis', 'label': u'安纳波利斯 (3连发 1.5s间隔 40s装填)',
+            'data': {'shotsCount': 3, 'burstReloadTime': 1.5, 'fullReloadTime': 40.0, 'modifiers': {}},
+        },
+        {
+            'id': 'conde', 'label': u'孔代 (2连发 散布-20% HE穿深+25%)',
+            'data': {
+                'shotsCount': 2, 'burstReloadTime': 1.5, 'fullReloadTime': 50.0,
+                'modifiers': {'GMIdealRadius': 0.8, 'GMPenetrationCoeffHE': 1.25, 'GSPenetrationCoeffHE': 1.25},
+            },
+        },
+        {
+            'id': 'edgar', 'label': u'埃德加 (3连发 AP伤害+50% 穿深×2)',
+            'data': {
+                'shotsCount': 3, 'burstReloadTime': 1.5, 'fullReloadTime': 35.0,
+                'modifiers': {'GMAPDamageCoeff': 1.5, 'artilleryKruppMultiplier': 2.0},
+            },
+        },
+        {
+            'id': 'humphreys', 'label': u'汉弗莱斯 (3连发 主炮伤害+50%)',
+            'data': {
+                'shotsCount': 3, 'burstReloadTime': 1.5, 'fullReloadTime': 35.0,
+                'modifiers': {'GMDamageCoeff': 1.5},
+            },
+        },
+        {
+            'id': 'zorky', 'label': u'敏锐 / 佐尔基 (3连发 HE穿深+50%)',
+            'data': {
+                'shotsCount': 3, 'burstReloadTime': 1.0, 'fullReloadTime': 40.0,
+                'modifiers': {'GMPenetrationCoeffHE': 1.5},
+            },
+        },
+        {
+            'id': 'yamagiri', 'label': u'苽 / 山雾 (3连发 1.0s间隔 30s装填)',
+            'data': {'shotsCount': 3, 'burstReloadTime': 1.0, 'fullReloadTime': 30.0, 'modifiers': {}},
+        },
+        {
+            'id': 'kurama', 'label': u'夔 / 鞍马 (2连发 12km射程上限)',
+            'data': {
+                'shotsCount': 2, 'burstReloadTime': 2.0, 'fullReloadTime': 26.0,
+                'modifiers': {'GMMaxDistAbsoluteCap': 12000.0},
+            },
+        },
+    ],
+}
+
 
 def index_to_id(index):
     """Exact universal Wargaming 0.7.12 GameParams 7-char index -> 32-bit ID encoding."""
@@ -639,6 +1019,14 @@ def load_catalog():
     donor_shells_ap = []
     seen_shells = set()
 
+    ext_pkg = None
+    ext_path = os.path.join(DATA, 'ship-extensions.json')
+    if os.path.isfile(ext_path):
+        try:
+            ext_pkg = read_json(ext_path)
+        except Exception:
+            ext_pkg = None
+
     for sid, s in sorted(ships.items(), key=lambda kv: (kv[1].get('nation', ''), -kv[1].get('level', 0), kv[1].get('index', ''))):
         species = s.get('species')
         if species not in ('Destroyer', 'Cruiser', 'Battleship'):
@@ -842,10 +1230,16 @@ def load_catalog():
                     'bulletMass': float(sh_obj.get('bulletMass', 100.0)),
                     'bulletAirDrag': float(sh_obj.get('bulletAirDrag', 0.3)),
                     'bulletDiametr': float(sh_obj.get('bulletDiametr', 0.15)),
+                    'bulletRicochetAt': float(sh_obj.get('bulletRicochetAt', 45.0)),
+                    'bulletAlwaysRicochetAt': float(sh_obj.get('bulletAlwaysRicochetAt', 60.0)),
+                    'bulletCapNormalizeMaxAngle': float(sh_obj.get('bulletCapNormalizeMaxAngle', 6.0)),
+                    'bulletDetonator': float(sh_obj.get('bulletDetonator', 0.033)),
+                    'bulletDetonatorThreshold': float(sh_obj.get('bulletDetonatorThreshold', 30.0)),
                 })
 
         # Main turret donor entries (one per unique barrel count on this ship)
         disp0 = gun_b['dispersion'][0] if gun_b.get('dispersion') else {'sigma': 2.0, 'idealRadius': 10.0}
+        disp0_ui = _norm_disp_for_ui(disp0, False)
         seen_barrels = {}
         default_main_key = None
         for idx_m, m in enumerate(main_hp_list):
@@ -872,7 +1266,8 @@ def load_catalog():
                     'delay': float(gun_b['delay']),
                     'rotSpeed': rot,
                     'distanceKm': round(gun_b['distance'] * 30.0 / 1000.0, 2),
-                    'sigma': float(disp0.get('sigma', 2.0)),
+                    'sigma': float(disp0_ui['sigma']),
+                    'dispersion': disp0_ui,
                     'heId': int(he_id) if he_id else None,
                     'apId': int(ap_id) if ap_id else None,
                     'heTemplate': shell_tpl_by_id.get(he_id),
@@ -946,6 +1341,7 @@ def load_catalog():
                 sa_id = str(sb['ammo'][0][0]) if sb.get('ammo') else None
                 sa_sh = battle['shells'].get(sa_id) if sa_id else None
                 cal = int(round(sa_sh['bulletDiametr'] * 1000)) if sa_sh else 127
+                sb_disp_ui = _norm_disp_for_ui((sb.get('dispersion') or [{}])[0], True)
                 skey = ('%s|%s|%s' % (sname, atba_comp, hp_name)) if hp_name else ('SERVER|%s|%d' % (sid, i))
                 sig = (cal, int(sb.get('barrels', 2)), round(float(sb.get('delay', 6.0)), 1))
                 if sig not in seen_sec_sig and hp_name:
@@ -969,6 +1365,11 @@ def load_catalog():
                         'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
                         'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
                         'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                        'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                        'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                        'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                        'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                        'dispersion': sb_disp_ui,
                         'hasHitLocationATBA': bool(sec_m.get('hasHitLocationATBA', True)),
                         'label': u'[T%d %s] %s — %dmm ×%d (%.1fs, %.1fkm)' % (
                             s['level'], sidx, title, cal, int(sb.get('barrels', 2)),
@@ -988,6 +1389,11 @@ def load_catalog():
                     'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else float(sb.get('power', 500) * 3),
                     'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
                     'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                    'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                    'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                    'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                    'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                    'dispersion': sb_disp_ui,
                     'horizSector': list(sec_m.get('horizSector', [-150.0, 150.0])),
                     'deadZone': list(sec_m.get('deadZone', [])),
                     'hasHitLocationATBA': bool(sec_m.get('hasHitLocationATBA', True)),
@@ -1089,12 +1495,14 @@ def load_catalog():
             'mainSlots': main_slots_out,
             'torpSlots': torp_slots_out,
             'secSlots': sec_slots_out,
+            'secDispersion': sec_slots_out[0]['dispersion'] if sec_slots_out else None,
             'defaultConsumables': default_consumables,
             'guns': {
                 'delay': float(gun_b['delay']),
                 'distanceKm': round(gun_b['distance'] * 30.0 / 1000.0, 2),
-                'sigma': float(disp0.get('sigma', 2.0)),
-                'idealRadius': float(disp0.get('idealRadius', 10.0)),
+                'sigma': float(disp0_ui['sigma']),
+                'idealRadius': float(disp0_ui['idealRadius']),
+                'dispersion': disp0_ui,
                 'caliberMm': caliber_mm,
                 'heId': int(he_id) if he_id else None,
                 'heTemplate': shell_tpl_by_id.get(he_id),
@@ -1102,13 +1510,536 @@ def load_catalog():
                 'heSpeed': float(he_sh['bulletSpeed']) if he_sh else 0.0,
                 'heFire': float(battle['projectiles'].get(he_id, 0.0) or 0.0) if he_id else 0.0,
                 'hePen': float(he_sh.get('alphaPiercingHE', 0.0)) if he_sh else 0.0,
+                'heMass': float(he_sh.get('bulletMass', 100.0)) if he_sh else 100.0,
+                'heDrag': float(he_sh.get('bulletAirDrag', 0.3)) if he_sh else 0.3,
+                'heCaliberMm': int(round(he_sh['bulletDiametr'] * 1000.0)) if he_sh else caliber_mm,
                 'apId': int(ap_id) if ap_id else None,
                 'apTemplate': shell_tpl_by_id.get(ap_id),
                 'apDamage': float(ap_sh['alphaDamage']) if ap_sh else 0.0,
                 'apSpeed': float(ap_sh['bulletSpeed']) if ap_sh else 0.0,
                 'apKrupp': float(ap_sh.get('bulletKrupp', 2000.0)) if ap_sh else 2000.0,
+                'apMass': float(ap_sh.get('bulletMass', 100.0)) if ap_sh else 100.0,
+                'apDrag': float(ap_sh.get('bulletAirDrag', 0.3)) if ap_sh else 0.3,
+                'apCaliberMm': int(round(ap_sh['bulletDiametr'] * 1000.0)) if ap_sh else caliber_mm,
+                'apRicochet': float(ap_sh.get('bulletRicochetAt', 45.0)) if ap_sh else 45.0,
+                'apAlwaysRicochet': float(ap_sh.get('bulletAlwaysRicochetAt', 60.0)) if ap_sh else 60.0,
+                'apNormalize': float(ap_sh.get('bulletCapNormalizeMaxAngle', 6.0)) if ap_sh else 6.0,
+                'apDetonator': float(ap_sh.get('bulletDetonator', 0.033)) if ap_sh else 0.033,
+                'apDetonatorThreshold': float(ap_sh.get('bulletDetonatorThreshold', 30.0)) if ap_sh else 30.0,
             },
         })
+
+    # Extract T11 Superships (from ship-extensions.json + offline_ships.json):
+    # - Add all 20 surface superships as selectable Base Ships (with their real XI hull models!)
+    # - Add all supership Main Turrets, Torpedo Launchers, Secondaries (including CV T11 secondaries),
+    #   and HE/AP Shells into donor lists so they can be equipped on ANY custom ship!
+    if ext_pkg and ext_pkg.get('superShips'):
+        ext_port = ext_pkg.get('port', {})
+        ext_arena = ext_pkg.get('arena', {})
+        ext_battle = ext_pkg.get('battle', {})
+        all_shells_merged = dict(battle.get('shells', {}))
+        all_shells_merged.update(ext_battle.get('shells', {}))
+        all_projs_merged = dict(battle.get('projectiles', {}))
+        all_projs_merged.update(ext_battle.get('projectiles', {}))
+
+        # Map supership projectile IDs -> their stock $template in offline_ships.json
+        off_recs = off.get('records', {})
+        ss_shell_tpl_by_id = dict(shell_tpl_by_id)
+        ss_torp_tpl_by_id = dict(torp_tpl_by_id)
+        for rname, rec in off_recs.items():
+            ti = rec.get('typeinfo', {})
+            tpl = rec.get('$template')
+            if ti.get('type') == 'Projectile' and tpl and rec.get('id'):
+                if ti.get('species') == 'Artillery':
+                    ss_shell_tpl_by_id[str(rec['id'])] = tpl
+                elif ti.get('species') == 'Torpedo':
+                    ss_torp_tpl_by_id[str(rec['id'])] = tpl
+
+        def _convert_ss_default_fkey(ss_row):
+            if ss_row.get('burst'):
+                b = ss_row['burst']
+                return {
+                    'mode': 'burst',
+                    'burst': {
+                        'shotsCount': int(b.get('shotsCount', 2)),
+                        'burstReloadTime': float(b.get('burstReloadTime', 1.5)),
+                        'fullReloadTime': float(b.get('fullReloadTime', 35.0)),
+                        'modifiers': dict(b.get('modifiers') or {}),
+                    },
+                }
+            if ss_row.get('instructions'):
+                ins = ss_row['instructions']
+                mods = {}
+                for mk, mv in (ins.get('modifiers') or {}).items():
+                    if mk == 'AAAuraDamage' and isinstance(mv, dict):
+                        mods[mk] = float(mv.get('Battleship', 1.0))
+                    else:
+                        mods[mk] = mv
+                trigs = {}
+                for tk, tv in ins.items():
+                    if not tk.startswith('GameLogicTrigger') or not isinstance(tv, dict):
+                        continue
+                    act = next((v for k, v in tv.items() if k.startswith('Action')), None)
+                    src = next((v for k, v in tv.items() if k.startswith('Activator')), None)
+                    if not act or not src:
+                        continue
+                    pname = act.get('progressName')
+                    if src.get('type') == 'PotentialDamageActivator' or pname == 'default':
+                        trigs['potential_damage'] = {
+                            'progress': float(act.get('progress', 0.1)),
+                            'step': float(src.get('potentialDamageShift', 2000.0)),
+                        }
+                    elif pname:
+                        trigs[pname] = float(act.get('progress', 1.0))
+                return {
+                    'mode': 'instructions',
+                    'instructions': {
+                        'customName': u'',
+                        'rageModeName': ins.get('rageModeName', 'main_gun_accuracy'),
+                        'boostDuration': float(ins.get('boostDuration', 30.0)),
+                        'decrementDelay': float(ins.get('decrementDelay', 45.0)),
+                        'decrementCount': float(ins.get('decrementCount', 4.0)),
+                        'decrementPeriod': float(ins.get('decrementPeriod', 1.0)),
+                        'initialProgress': 0.0,
+                        'isAutoUsage': bool(ins.get('isAutoUsage', False)),
+                        'modifiers': mods,
+                        'triggers': trigs,
+                    },
+                }
+            return {'mode': 'none'}
+
+        for sid, ss_info in sorted(ext_pkg['superShips'].items(), key=lambda kv: (
+                ext_port.get(kv[0], {}).get('nation', ''), kv[1].get('shipName', ''))):
+            s = ext_port.get(sid)
+            if not s:
+                continue
+            species = s.get('species')
+            sname = s.get('name', '')
+            sidx = s.get('index', '')
+            off_rec = off_recs.get(sname)
+            if not off_rec:
+                continue
+            comps = off_rec.get('$components', {})
+            base_title = ss_info.get('title') or loc_name(sidx, sname)
+            alias = ss_info.get('alias') or ''
+            title = (u'%s (%s)' % (base_title, alias)) if (alias and alias != base_title) else base_title
+
+            hull_mid, hull_mod = _pick_module(s, '_Hull')
+            if not hull_mid:
+                continue
+
+            # Extract T11 Secondary mounts (surface + CV superships!)
+            atba_comp_rec = comps.get('A_ATBA')
+            atba_set = (atba_comp_rec or {}).get('$set', {})
+            atba_hps = sorted([k for k in atba_set if k.startswith('HP_')])
+            bc_secs = ext_battle.get('secondaries', {}).get(sid, {}).get(hull_mid, [])
+            vis_secs = vis_slots_all.get('%s/%s' % (sid, hull_mid), [])
+            sec_slots_out = []
+            if atba_hps and bc_secs:
+                seen_ss_sec_sig = {}
+                for i, sb in enumerate(bc_secs):
+                    hp_name = atba_hps[i] if i < len(atba_hps) else None
+                    m_rec = atba_set.get(hp_name, {}) if hp_name else {}
+                    m_set = m_rec.get('$set', {})
+                    sa_id = str(sb['ammo'][0][0]) if sb.get('ammo') else None
+                    sa_sh = all_shells_merged.get(sa_id) if sa_id else None
+                    cal = int(round(sa_sh['bulletDiametr'] * 1000)) if sa_sh else int(round(float(m_set.get('barrelDiameter', 0.127)) * 1000))
+                    sb_disp_ui = _norm_disp_for_ui((sb.get('dispersion') or [{}])[0], True)
+                    skey = ('XI|%s|A_ATBA|%s' % (sname, hp_name)) if hp_name else ('SERVER|%s|%d' % (sid, i))
+                    sig = (cal, int(sb.get('barrels', 2)), round(float(sb.get('delay', 6.0)), 1))
+                    if sig not in seen_ss_sec_sig and hp_name:
+                        seen_ss_sec_sig[sig] = skey
+                        donor_secs.append({
+                            'key': skey,
+                            'isSupership': True,
+                            'sourceRecord': sname,
+                            'sourceComp': 'A_ATBA',
+                            'sourceHp': hp_name,
+                            'shipSid': sid,
+                            'shipName': sname,
+                            'shipIndex': sidx,
+                            'title': title,
+                            'level': 11,
+                            'comp': 'A_ATBA',
+                            'hp': hp_name,
+                            'barrels': int(sb.get('barrels', 2)),
+                            'delay': float(sb.get('delay', 6.0)),
+                            'distanceKm': round(float(sb.get('distance', 200.0)) * 30.0 / 1000.0, 2),
+                            'power': int(sb.get('power', 500)),
+                            'caliberMm': cal,
+                            'ammoId': int(sa_id) if sa_id else 0,
+                            'shellTemplate': ss_shell_tpl_by_id.get(sa_id),
+                            'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
+                            'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
+                            'burnProb': float(all_projs_merged.get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                            'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                            'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                            'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                            'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                            'dispersion': sb_disp_ui,
+                            'hasHitLocationATBA': 'HitLocationATBA' in m_set,
+                            'label': u'[★T11 %s] %s — %dmm ×%d (%.1fs, %.1fkm)' % (
+                                sidx, title, cal, int(sb.get('barrels', 2)),
+                                float(sb.get('delay', 6.0)), float(sb.get('distance', 200.0)) * 30.0 / 1000.0),
+                        })
+                    canon_skey = seen_ss_sec_sig.get(sig, skey)
+                    if len(bc_secs) == len(vis_secs) and hp_name:
+                        sec_slots_out.append({
+                            'index': i,
+                            'hp': hp_name,
+                            'barrels': int(sb.get('barrels', 2)),
+                            'delay': float(sb.get('delay', 6.0)),
+                            'distanceKm': round(float(sb.get('distance', 200.0)) * 30.0 / 1000.0, 2),
+                            'power': int(sb.get('power', 500)),
+                            'caliberMm': cal,
+                            'ammoId': int(sa_id) if sa_id else 0,
+                            'ammoType': sa_sh['ammoType'] if sa_sh else 'HE',
+                            'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else float(sb.get('power', 500) * 3),
+                            'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
+                            'burnProb': float(all_projs_merged.get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                            'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                            'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                            'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                            'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                            'dispersion': sb_disp_ui,
+                            'horizSector': list(m_set.get('horizSector', [-150.0, 150.0])),
+                            'deadZone': list(m_set.get('deadZone', [])),
+                            'hasHitLocationATBA': 'HitLocationATBA' in m_set,
+                            'donorKey': canon_skey,
+                        })
+
+            if species not in ('Destroyer', 'Cruiser', 'Battleship'):
+                continue
+
+            art_mid, art_mod = _pick_module(s, '_Artillery')
+            torp_mid, torp_mod = _pick_module(s, '_Torpedoes')
+            suo_mid, suo_mod = _pick_module(s, '_Suo')
+            eng_mid, eng_mod = _pick_module(s, '_Engine')
+            if not art_mid:
+                continue
+            if sid not in ext_battle.get('ships', {}) or hull_mid not in ext_battle['ships'][sid]:
+                continue
+            if art_mid not in ext_battle['ships'][sid][hull_mid]:
+                continue
+            if '%s/%s/%s' % (sid, hull_mid, art_mid) not in main_slots_all:
+                continue
+
+            gun_b = ext_battle['ships'][sid][hull_mid][art_mid]
+            ms_rows = main_slots_all['%s/%s/%s' % (sid, hull_mid, art_mid)]
+            hp = ext_arena.get('health', {}).get(sid, {}).get(hull_mid, 50000)
+            motion = ext_arena.get('motion', {}).get(sid, {}).get(hull_mid, [30.0, 900.0, 14.0])
+            vis_info = ext_battle.get('visibility', {}).get(sid, {}).get(hull_mid, {'ship': 15.0, 'plane': 10.0})
+
+            art_comp_rec = comps.get('A_Artillery', {})
+            art_set = art_comp_rec.get('$set', {})
+            art_hps = sorted([k for k in art_set if k.startswith('HP_')])
+            art_derive = list(art_comp_rec.get('$derive') or [off_rec.get('$template'), 'A_Artillery'])
+            if len(art_hps) != gun_b['count']:
+                if len(art_hps) > gun_b['count']:
+                    art_hps = art_hps[:gun_b['count']]
+                else:
+                    continue
+
+            # Resolve HE & AP shells for this supership
+            he_id, ap_id = None, None
+            for row in gun_b.get('ammo', ()):
+                aid = str(row[0])
+                sh = all_shells_merged.get(aid)
+                if not sh:
+                    continue
+                if sh['ammoType'] == 'HE' and he_id is None:
+                    he_id = aid
+                elif sh['ammoType'] == 'AP' and ap_id is None:
+                    ap_id = aid
+            he_sh = all_shells_merged.get(he_id) if he_id else None
+            ap_sh = all_shells_merged.get(ap_id) if ap_id else None
+            if not he_sh and not ap_sh:
+                continue
+            primary_sh = ap_sh or he_sh
+            caliber_mm = int(round(primary_sh['bulletDiametr'] * 1000.0))
+
+            for sid_sh, sh_obj, target_list in ((he_id, he_sh, donor_shells_he), (ap_id, ap_sh, donor_shells_ap)):
+                if sid_sh and sh_obj and sid_sh not in seen_shells and sid_sh in ss_shell_tpl_by_id:
+                    seen_shells.add(sid_sh)
+                    target_list.append({
+                        'id': int(sid_sh),
+                        'template': ss_shell_tpl_by_id[sid_sh],
+                        'isSupership': True,
+                        'ammoType': sh_obj['ammoType'],
+                        'label': u'[★T11] %s (%dmm %s, %d dmg, %d m/s)' % (
+                            title, int(round(sh_obj['bulletDiametr'] * 1000)),
+                            sh_obj['ammoType'], int(sh_obj['alphaDamage']), int(sh_obj['bulletSpeed'])),
+                        'caliberMm': int(round(sh_obj['bulletDiametr'] * 1000)),
+                        'alphaDamage': float(sh_obj['alphaDamage']),
+                        'bulletSpeed': float(sh_obj['bulletSpeed']),
+                        'burnProb': float(all_projs_merged.get(sid_sh, 0.0) or 0.0),
+                        'alphaPiercingHE': float(sh_obj.get('alphaPiercingHE', 0.0)),
+                        'bulletKrupp': float(sh_obj.get('bulletKrupp', 0.0)),
+                        'bulletMass': float(sh_obj.get('bulletMass', 100.0)),
+                        'bulletAirDrag': float(sh_obj.get('bulletAirDrag', 0.3)),
+                        'bulletDiametr': float(sh_obj.get('bulletDiametr', 0.15)),
+                        'bulletRicochetAt': float(sh_obj.get('bulletRicochetAt', 45.0)),
+                        'bulletAlwaysRicochetAt': float(sh_obj.get('bulletAlwaysRicochetAt', 60.0)),
+                        'bulletCapNormalizeMaxAngle': float(sh_obj.get('bulletCapNormalizeMaxAngle', 6.0)),
+                        'bulletDetonator': float(sh_obj.get('bulletDetonator', 0.033)),
+                        'bulletDetonatorThreshold': float(sh_obj.get('bulletDetonatorThreshold', 30.0)),
+                    })
+
+            # Register supership Main Turret donors
+            disp0 = gun_b['dispersion'][0] if gun_b.get('dispersion') else {'sigma': 2.0, 'idealRadius': 10.0}
+            disp0_ui = _norm_disp_for_ui(disp0, False)
+            mb = gun_b.get('mountBarrels') or [gun_b.get('barrels', 2)] * gun_b['count']
+            seen_barrels = {}
+            default_main_key = None
+            main_slots_out = []
+            for idx_m, hp_name in enumerate(art_hps):
+                m_set = art_set[hp_name].get('$set', {})
+                bcount = int(mb[idx_m]) if idx_m < len(mb) else int(m_set.get('numBarrels') or gun_b.get('barrels', 2))
+                dkey = 'XI|%s|A_Artillery|%s' % (sname, hp_name)
+                if default_main_key is None:
+                    default_main_key = dkey
+                row = ms_rows[idx_m]
+                rot = float(row[3])
+                if bcount not in seen_barrels:
+                    seen_barrels[bcount] = dkey
+                    donor_main.append({
+                        'key': dkey,
+                        'isSupership': True,
+                        'sourceRecord': sname,
+                        'sourceComp': 'A_Artillery',
+                        'sourceHp': hp_name,
+                        'artDerive': art_derive,
+                        'shipSid': sid,
+                        'shipName': sname,
+                        'shipIndex': sidx,
+                        'title': title,
+                        'level': 11,
+                        'nation': s['nation'],
+                        'species': species,
+                        'comp': 'A_Artillery',
+                        'hp': hp_name,
+                        'barrels': bcount,
+                        'caliberMm': caliber_mm,
+                        'delay': float(gun_b['delay']),
+                        'rotSpeed': rot,
+                        'distanceKm': round(gun_b['distance'] * 30.0 / 1000.0, 2),
+                        'sigma': float(disp0_ui['sigma']),
+                        'dispersion': disp0_ui,
+                        'heId': int(he_id) if he_id else None,
+                        'apId': int(ap_id) if ap_id else None,
+                        'heTemplate': ss_shell_tpl_by_id.get(he_id),
+                        'apTemplate': ss_shell_tpl_by_id.get(ap_id),
+                        'label': u'[★T11 %s] %s — %dmm ×%d (%.1fs, %.1f°/s)' % (
+                            sidx, title, caliber_mm, bcount, gun_b['delay'], rot),
+                    })
+                main_slots_out.append({
+                    'index': idx_m,
+                    'hp': hp_name,
+                    'barrels': bcount,
+                    'rotSpeed': rot,
+                    'horizSector': [float(row[4]), float(row[5])],
+                    'position': list(m_set.get('position', [float(idx_m + 1), 1.0])),
+                    'slotRow': list(row),
+                    'donorKey': seen_barrels.get(bcount, default_main_key),
+                })
+
+            # Resolve Supership Torpedoes
+            torp_comp_name = None
+            torp_slots_out = []
+            if torp_mid and torp_mid in ext_battle['ships'][sid][hull_mid]:
+                sui_set_off = comps.get('ShipUpgradeInfo', {}).get('$set', {})
+                t_mod_cfg = sui_set_off.get(torp_mod['name'], {}).get('$set', {}).get('components', {})
+                t_clist = t_mod_cfg.get('torpedoes') or []
+                if t_clist and t_clist[0] in comps:
+                    torp_comp_name = t_clist[0]
+                else:
+                    for ck in ('A2_Torpedoes', 'A1_Torpedoes', 'A_Torpedoes'):
+                        if ck in comps:
+                            torp_comp_name = ck
+                            break
+                if torp_comp_name:
+                    t_comp_rec = comps[torp_comp_name]
+                    t_set = t_comp_rec.get('$set', {})
+                    t_hps = sorted([k for k in t_set if k.startswith('HP_')])
+                    tb = ext_battle['ships'][sid][hull_mid][torp_mid]
+                    launchers = tb.get('launchers', [])
+                    if t_hps and len(t_hps) == len(launchers):
+                        tkey0 = 'XI|%s|%s|%s' % (sname, torp_comp_name, t_hps[0])
+                        for i, thp in enumerate(t_hps):
+                            l = launchers[i]
+                            ammo = l.get('ammo', {})
+                            tm_set = t_set[thp].get('$set', {})
+                            torp_slots_out.append({
+                                'hp': thp,
+                                'barrels': int(l.get('barrels', tm_set.get('numBarrels', 5))),
+                                'delay': float(l.get('delay', tb.get('delay', 120.0))),
+                                'speed': float(ammo.get('speed', 65.0)),
+                                'rangeKm': round(float(ammo.get('range', 333.0)) * 30.0 / 1000.0, 2),
+                                'damage': int(ammo.get('damage', 15000)),
+                                'arming': float(ammo.get('arming', 1.0)),
+                                'arcs': list(l.get('arcs', [6.0, 20.0])),
+                                'sector': list(l.get('sector', [-130.0, 130.0])),
+                                'closed': list(l.get('closed', [])),
+                                'ammoId': int(ammo.get('id', 0)),
+                                'position': list(tm_set.get('position', [float(i + 2), 1.0])),
+                                'donorKey': tkey0,
+                            })
+                        l0 = launchers[0]
+                        a0 = l0.get('ammo', {})
+                        donor_torps.append({
+                            'key': tkey0,
+                            'isSupership': True,
+                            'sourceRecord': sname,
+                            'sourceComp': torp_comp_name,
+                            'sourceHp': t_hps[0],
+                            'torpDerive': list(t_comp_rec.get('$derive') or [off_rec.get('$template'), 'A_Torpedoes']),
+                            'shipSid': sid,
+                            'shipName': sname,
+                            'shipIndex': sidx,
+                            'title': title,
+                            'level': 11,
+                            'comp': torp_comp_name,
+                            'hp': t_hps[0],
+                            'barrels': int(l0.get('barrels', 5)),
+                            'delay': float(l0.get('delay', 120.0)),
+                            'speed': float(a0.get('speed', 65.0)),
+                            'rangeKm': round(float(a0.get('range', 333.0)) * 30.0 / 1000.0, 2),
+                            'damage': int(a0.get('damage', 15000)),
+                            'arming': float(a0.get('arming', 1.0)),
+                            'arcs': list(l0.get('arcs', [6.0, 20.0])),
+                            'ammoId': int(a0.get('id', 0)),
+                            'torpTemplate': ss_torp_tpl_by_id.get(str(a0.get('id', ''))),
+                            'label': u'[★T11 %s] %s — ×%d (%.1fkm, %.0fkt, %d dmg, %.0fs)' % (
+                                sidx, title, int(l0.get('barrels', 5)),
+                                float(a0.get('range', 333.0)) * 30.0 / 1000.0,
+                                float(a0.get('speed', 65.0)), int(a0.get('damage', 15000)),
+                                float(l0.get('delay', 120.0))),
+                        })
+
+            # Extract default consumables for this supership
+            default_consumables = []
+            ab_specs = ext_battle.get('abilities', {}).get(sid, {})
+            seen_ctypes = set()
+            for slot_opts in s.get('abilities', ()):
+                if not slot_opts or len(default_consumables) >= 5:
+                    continue
+                aid0 = str(slot_opts[0])
+                sp0 = ab_specs.get(aid0)
+                if not sp0:
+                    continue
+                ct = sp0.get('consumableType')
+                if ct not in CONSUMABLE_BY_TYPE or ct in seen_ctypes:
+                    continue
+                seen_ctypes.add(ct)
+                cdef = CONSUMABLE_BY_TYPE[ct]
+                params = {
+                    'reloadTime': round(float(sp0.get('reloadTime', cdef['defaults']['reloadTime'])), 1),
+                    'workTime': round(float(sp0.get('workTime', cdef['defaults']['workTime'])), 1),
+                    'numConsumables': int(sp0.get('numConsumables', cdef['defaults']['numConsumables'])),
+                }
+                if ct == 'regenCrew':
+                    params['regenerationHPSpeed'] = round(float(sp0.get('regenerationHPSpeed', 0.005)), 4)
+                elif ct == 'speedBoosters':
+                    params['boostCoeff'] = round(float(sp0.get('boostCoeff', 0.08)), 3)
+                elif ct == 'smokeGenerator':
+                    params['lifeTime'] = round(float(sp0.get('lifeTime', 89.0)), 1)
+                    params['radius'] = round(float(sp0.get('radius', 15.0)), 1)
+                elif ct == 'sonar':
+                    params['distShipKm'] = round(float(sp0.get('distShip', 150.0)) * 30.0 / 1000.0, 2)
+                    params['distTorpedoKm'] = round(float(sp0.get('distTorpedo', 105.0)) * 30.0 / 1000.0, 2)
+                elif ct == 'rls':
+                    params['distShipKm'] = round(float(sp0.get('distShip', 300.0)) * 30.0 / 1000.0, 2)
+                elif ct == 'artilleryBoosters':
+                    params['boostCoeff'] = round(float(sp0.get('boostCoeff', 0.5)), 2)
+                elif ct == 'airDefenseDisp':
+                    params['auraCoeff'] = round(float(sp0.get('auraCoeff', 3.0)), 2)
+                elif ct == 'torpedoReloader':
+                    params['torpedoReloadTime'] = round(float(sp0.get('torpedoReloadTime', 8.0)), 1)
+                elif ct == 'scout':
+                    params['artilleryDistCoeff'] = round(float(sp0.get('artilleryDistCoeff', 1.2)), 2)
+                default_consumables.append({'type': ct, 'params': params})
+            if not default_consumables:
+                default_consumables.append({'type': 'crashCrew', 'params': dict(CONSUMABLE_BY_TYPE['crashCrew']['defaults'])})
+
+            # Extract hull component map from supership ShipUpgradeInfo
+            sui_set_off = comps.get('ShipUpgradeInfo', {}).get('$set', {})
+            hu_comps = dict(sui_set_off.get(hull_mod['name'], {}).get('$set', {}).get('components', {}))
+            su_comps = sui_set_off.get(suo_mod['name'], {}).get('$set', {}).get('components', {}) if suo_mod else {}
+            eu_comps = sui_set_off.get(eng_mod['name'], {}).get('$set', {}).get('components', {}) if eng_mod else {}
+            if su_comps.get('fireControl'):
+                hu_comps['fireControl'] = list(su_comps['fireControl'])
+            if eu_comps.get('engine'):
+                hu_comps['engine'] = list(eu_comps['engine'])
+
+            base_ships.append({
+                'sid': sid,
+                'index': sidx,
+                'name': sname,
+                'title': u'★T11 ' + title,
+                'isSupership': True,
+                'baseTemplate': off_rec.get('$template'),
+                'nation': s['nation'],
+                'species': species,
+                'level': 11,
+                'hp': int(hp),
+                'speed': float(motion[0]),
+                'turn': float(motion[1]),
+                'rudder': float(motion[2]),
+                'concealShip': float(vis_info.get('ship', 15.0)),
+                'concealPlane': float(vis_info.get('plane', 10.0)),
+                'hullMid': hull_mid,
+                'hullModName': hull_mod['name'],
+                'artMid': art_mid,
+                'artModName': art_mod['name'],
+                'torpMid': torp_mid,
+                'torpModName': torp_mod['name'] if torp_mod else None,
+                'suoMid': suo_mid,
+                'suoModName': suo_mod['name'] if suo_mod else None,
+                'engMid': eng_mid,
+                'engModName': eng_mod['name'] if eng_mod else None,
+                'artComp': 'A_Artillery',
+                'torpComp': torp_comp_name,
+                'atbaComp': 'A_ATBA' if sec_slots_out else None,
+                'hullCompMap': hu_comps,
+                'stockComponents': [],
+                'dropComps': list(off_rec.get('$remove') or []),
+                'mainSlots': main_slots_out,
+                'torpSlots': torp_slots_out,
+                'secSlots': sec_slots_out,
+                'secDispersion': sec_slots_out[0]['dispersion'] if sec_slots_out else None,
+                'defaultConsumables': default_consumables,
+                'defaultFKey': _convert_ss_default_fkey(ss_info),
+                'guns': {
+                    'delay': float(gun_b['delay']),
+                    'distanceKm': round(gun_b['distance'] * 30.0 / 1000.0, 2),
+                    'sigma': float(disp0_ui['sigma']),
+                    'idealRadius': float(disp0_ui['idealRadius']),
+                    'dispersion': disp0_ui,
+                    'caliberMm': caliber_mm,
+                    'heId': int(he_id) if he_id else None,
+                    'heTemplate': ss_shell_tpl_by_id.get(he_id),
+                    'heDamage': float(he_sh['alphaDamage']) if he_sh else 0.0,
+                    'heSpeed': float(he_sh['bulletSpeed']) if he_sh else 0.0,
+                    'heFire': float(all_projs_merged.get(he_id, 0.0) or 0.0) if he_id else 0.0,
+                    'hePen': float(he_sh.get('alphaPiercingHE', 0.0)) if he_sh else 0.0,
+                    'heMass': float(he_sh.get('bulletMass', 100.0)) if he_sh else 100.0,
+                    'heDrag': float(he_sh.get('bulletAirDrag', 0.3)) if he_sh else 0.3,
+                    'heCaliberMm': int(round(he_sh['bulletDiametr'] * 1000.0)) if he_sh else caliber_mm,
+                    'apId': int(ap_id) if ap_id else None,
+                    'apTemplate': ss_shell_tpl_by_id.get(ap_id),
+                    'apDamage': float(ap_sh['alphaDamage']) if ap_sh else 0.0,
+                    'apSpeed': float(ap_sh['bulletSpeed']) if ap_sh else 0.0,
+                    'apKrupp': float(ap_sh.get('bulletKrupp', 2000.0)) if ap_sh else 2000.0,
+                    'apMass': float(ap_sh.get('bulletMass', 100.0)) if ap_sh else 100.0,
+                    'apDrag': float(ap_sh.get('bulletAirDrag', 0.3)) if ap_sh else 0.3,
+                    'apCaliberMm': int(round(ap_sh['bulletDiametr'] * 1000.0)) if ap_sh else caliber_mm,
+                    'apRicochet': float(ap_sh.get('bulletRicochetAt', 45.0)) if ap_sh else 45.0,
+                    'apAlwaysRicochet': float(ap_sh.get('bulletAlwaysRicochetAt', 60.0)) if ap_sh else 60.0,
+                    'apNormalize': float(ap_sh.get('bulletCapNormalizeMaxAngle', 6.0)) if ap_sh else 6.0,
+                    'apDetonator': float(ap_sh.get('bulletDetonator', 0.033)) if ap_sh else 0.033,
+                    'apDetonatorThreshold': float(ap_sh.get('bulletDetonatorThreshold', 30.0)) if ap_sh else 30.0,
+                },
+            })
 
     # Build CV catalog: baseCarriers, donorFighters, donorTorpBombers, donorDiveBombers, donorBombs, donorAirTorpedoes
     arena_air = read_json(os.path.join(DATA, 'arena_air.json'))
@@ -1366,6 +2297,7 @@ def load_catalog():
             for si, sec_m in enumerate(atba_dump['mounts']):
                 hp_name = sec_m['hp']
                 sb = sec_battle[si] if si < len(sec_battle) else sb0
+                sb_disp_ui = _norm_disp_for_ui((sb.get('dispersion') or [{}])[0], True)
                 cal = int(round(sec_m.get('barrelDiameter', 0.127) * 1000))
                 bar = int(sec_m.get('numBarrels', sb.get('barrels', 2)))
                 dly = round(float(sb.get('delay', 5.0)), 2)
@@ -1394,6 +2326,11 @@ def load_catalog():
                             'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
                             'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
                             'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                            'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                            'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                            'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                            'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                            'dispersion': sb_disp_ui,
                             'hasHitLocationATBA': bool(sec_m.get('hasHitLocationATBA', True)),
                             'label': u'[T%d %s CV] %s — %dmm ×%d (%.1fs, %.1fkm)' % (
                                 int(s['level']), sidx, title, cal, bar, dly, dkm),
@@ -1414,6 +2351,11 @@ def load_catalog():
                     'alphaDamage': float(sa_sh['alphaDamage']) if sa_sh else 1800.0,
                     'bulletSpeed': float(sa_sh['bulletSpeed']) if sa_sh else 800.0,
                     'burnProb': float(battle['projectiles'].get(sa_id, 0.05) or 0.05) if sa_id else 0.05,
+                    'alphaPiercingHE': float(sa_sh.get('alphaPiercingHE', 21.0)) if sa_sh else 21.0,
+                    'bulletMass': float(sa_sh.get('bulletMass', 25.0)) if sa_sh else 25.0,
+                    'bulletAirDrag': float(sa_sh.get('bulletAirDrag', 0.35)) if sa_sh else 0.35,
+                    'bulletDiametr': float(sa_sh.get('bulletDiametr', 0.127)) if sa_sh else 0.127,
+                    'dispersion': sb_disp_ui,
                     'horizSector': list(sec_m.get('horizSector', [-150.0, 150.0])),
                     'deadZone': list(sec_m.get('deadZone', [])),
                     'position': list(sec_m.get('position', [float(si + 1), 1.0])),
@@ -1509,6 +2451,7 @@ def load_catalog():
             'allUpgradeNames': sorted(upgs.keys()),
             'dropComps': drop_cv_comps,
             'secSlots': sec_slots_out,
+            'secDispersion': sec_slots_out[0]['dispersion'] if sec_slots_out else None,
             'defaultConsumables': cv_cons,
             'defaultDeck': {
                 'fighters': int(n_f),
@@ -1541,5 +2484,65 @@ def load_catalog():
         'donorBombs': sorted(donor_bombs, key=lambda x: (x['ammoType'], -x['alphaDamage'], x['title'])),
         'donorAirTorpedoes': sorted(donor_air_torps, key=lambda x: (-x['damage'], -x['speed'], x['title'])),
         'torpedoFormations': TORPEDO_FORMATIONS,
+        'dispersionPresets': DISPERSION_PRESETS,
         'consumableCatalog': CONSUMABLE_CATALOG,
+        'fKeyCatalog': {
+            'iconModes': FKEY_ICON_MODES,
+            'instructionBuffs': FKEY_INSTRUCTION_BUFFS,
+            'burstBuffs': FKEY_BURST_BUFFS,
+            'triggers': FKEY_TRIGGERS,
+            'presets': FKEY_PRESETS,
+        },
+        'containers': load_container_catalog(),
     }
+
+
+_CONTAINER_SUBTITLES = {
+    6:  (u'圣诞老人的礼物（小箱 / Small）', 'christmas', 'LMY192_Secret_Santa'),
+    7:  (u'圣诞老人的大礼物（大箱 / Big）', 'christmas', 'LMY193_Secret_Santa'),
+    8:  (u'圣诞老人的巨大礼物（Mega）', 'christmas', 'LMY194_Secret_Santa'),
+    19: (u'2018 新年礼物箱', 'christmas', 'LMY153_Ice'),
+    51: (u'2019 新年礼物箱', 'christmas', 'LMY195_New_Year_2019'),
+    5:  (u'超级补给箱', 'super', 'LMY104'),
+    43: (u'黑五高级补给箱', 'super', 'BlackFriday'),
+    50: (u'黑五普通补给箱', 'event', 'LMY197_BlackFridayCheap'),
+    41: (u'2018 万圣节补给箱', 'event', 'LMY181_Halloween2018'),
+    42: (u'2018 万圣节高级补给箱', 'super', 'LMY181_Halloween2018'),
+    18: (u'2017 万圣节补给箱', 'event', 'LMY146_HW2017'),
+    1:  (u'每日银币补给箱', 'daily', 'LMY100'),
+    2:  (u'每日信号旗补给箱', 'daily', 'LMY101'),
+    3:  (u'每日消耗品补给箱', 'daily', 'LMY102'),
+    4:  (u'试试手气补给箱', 'daily', 'LMY103'),
+    34: (u'每日更多资源补给箱', 'daily', 'LMY171_Resources'),
+}
+
+
+def load_container_catalog():
+    """Return all 52 WoWS 0.7.12 container types with titles, models, and default rate profiles."""
+    import sys as _sys
+    if SERVER in _sys.path:
+        _sys.path.remove(SERVER)
+    _sys.path.insert(0, SERVER)
+    import port_boxes
+
+    mo_zh = read_mo_raw(MO_PATH) if os.path.isfile(MO_PATH) else {}
+    mo_en = read_mo_raw(RES_MO_EN_PATH) if os.path.isfile(RES_MO_EN_PATH) else {}
+    rows = []
+    for cid in xrange(52):
+        key = 'IDS_REWARD_LOOTBOX_%d_TITLE' % cid
+        raw_zh = mo_zh.get(key)
+        raw_en = mo_en.get(key)
+        title_zh = raw_zh.decode('utf-8', 'replace') if isinstance(raw_zh, str) else (raw_zh or (u'Container #%d' % cid))
+        title_en = raw_en.decode('utf-8', 'replace') if isinstance(raw_en, str) else (raw_en or (u'Container #%d' % cid))
+        note, cat, model = _CONTAINER_SUBTITLES.get(cid, (title_en, 'event', ''))
+        rows.append({
+            'id': cid,
+            'titleZh': title_zh,
+            'titleEn': title_en,
+            'note': note,
+            'category': cat,
+            'model': model,
+            'hasModel': True,
+            'defaultRates': port_boxes.default_container_profile(cid),
+        })
+    return rows

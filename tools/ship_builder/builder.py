@@ -35,6 +35,7 @@ MANAGED_FILES = (
     os.path.join(DATA, 'arena_visual_slots.json'),
     CAT.CUSTOM_OFFERS_PATH,
     CAT.CUSTOM_CONSUMABLES_PATH,
+    CAT.CUSTOM_COMBAT_ORDERS_PATH,
     CAT.REGISTRY_PATH,
 )
 
@@ -602,12 +603,25 @@ def _verify_in_subprocess(ship_id, has_torp):
         "    duel.tube_ready = [0.0] * len(duel.tube_ready)\n"
         "    duel.cursor[2] = (duel.bot.position[0] - duel.player.position[0], 0.0, duel.bot.position[2] - duel.player.position[2])\n"
         "    assert len(duel.launch(1, 0)) > 0, 'Torpedo launch failed'\n"
+        "if duel.xi.keys:\n"
+        "    duel.xi.initial()\n"
+        "    if duel.xi.burst:\n"
+        "        duel.xi.change(126)\n"
+        "        assert duel.xi.burst_selected, 'Burst toggle failed'\n"
+        "        duel.gun_ready = [0.0] * len(duel.gun_ready)\n"
+        "        assert len(duel.click(True)) > 0, 'Burst fire failed'\n"
+        "        for _ in xrange(40): duel.clock += 0.1; duel.xi.tick()\n"
+        "        duel.xi.change(126)\n"
+        "    elif duel.xi.instructions:\n"
+        "        duel.xi.progress = 100.0\n"
+        "        duel.xi.change(126)\n"
+        "        assert duel.xi.ends > duel.clock, 'Combat order activation failed'\n"
         "for _ in xrange(20): duel.tick(0.1)\n"
-        "print('DRYRUN_OK mounts=%%d barrels=%%s he=%%.0f@%%.0f ap=%%.0f@%%.0f consumables=%%d' %% ("
+        "print('DRYRUN_OK mounts=%%d barrels=%%s he=%%.0f@%%.0f ap=%%.0f@%%.0f consumables=%%d fkey=%%s' %% ("
         "ship['guns']['count'], ship['guns'].get('mountBarrels'), "
         "arena_effects.CATALOG['shells'][str(ship['guns']['ammo'][0][0])]['alphaDamage'], ship['guns']['ammo'][0][1], "
         "arena_effects.CATALOG['shells'][str(ship['guns']['ammo'][1][0])]['alphaDamage'], ship['guns']['ammo'][1][1], "
-        "len(ship.get('consumables', {}))))\n"
+        "len(ship.get('consumables', {})), duel.xi.keys or 'none'))\n"
     ) % (SERVER.replace('\\', '\\\\'), int(ship_id), 'True' if has_torp else 'False')
     proc = subprocess.Popen([PYTHON, '-B', '-c', code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = proc.communicate()
@@ -650,9 +664,14 @@ def _verify_cv_in_subprocess(ship_id):
         "        assert len(pts) == g['count']\n"
         "        assert str(p['item']) in arena_effects.CATALOG['bombs'], 'bomb missing'\n"
         "duel.clock = 10.0\n"
+        "if duel.xi.keys and duel.xi.instructions:\n"
+        "    duel.xi.initial()\n"
+        "    duel.xi.progress = 100.0\n"
+        "    duel.xi.change(126)\n"
+        "    assert duel.xi.ends > duel.clock, 'CV Combat order activation failed'\n"
         "for _ in xrange(20): duel.tick(0.1)\n"
-        "print('CV_DRYRUN_OK squads=%%d pool=%%s kinds=%%s consumables=%%d' %% ("
-        "len(air.groups), dict(air.pool), [(g['kind'], g['count']) for g in air.groups], len(ship.get('consumables', {}))))\n"
+        "print('CV_DRYRUN_OK squads=%%d pool=%%s kinds=%%s consumables=%%d fkey=%%s' %% ("
+        "len(air.groups), dict(air.pool), [(g['kind'], g['count']) for g in air.groups], len(ship.get('consumables', {})), duel.xi.keys or 'none'))\n"
     ) % (SERVER.replace('\\', '\\\\'), int(ship_id))
     proc = subprocess.Popen([PYTHON, '-B', '-c', code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = proc.communicate()
@@ -745,6 +764,300 @@ def _normalize_consumables(spec, base):
             'battle': battle_spec, 'client': client_params,
         })
     return chosen_cons
+
+
+_ICON_PANEL_MAP = dict((m['key'], m['panelShip']) for m in CAT.FKEY_ICON_MODES)
+_INST_BUFF_MAP = dict((b['key'], b) for b in CAT.FKEY_INSTRUCTION_BUFFS)
+_BURST_BUFF_MAP = dict((b['key'], b) for b in CAT.FKEY_BURST_BUFFS)
+_TRIGGER_MAP = dict((t['key'], t) for t in CAT.FKEY_TRIGGERS)
+
+
+def _normalize_dispersion(raw_disp, base_disp, is_sec=False, sigma_override=None):
+    """Normalize a 10-parameter WoWS dispersion formula for UI, battle JSON, and client GameParams.
+
+    CRITICAL UNIT MAPPING:
+    - GameParams (offline_ships.json): taperDist is in METERS (e.g. 5000.0); A_ATBA has no normalDistribution.
+    - arena_battle.json (ship-extensions.json): taperDist is in BigWorld units (meters / 30.0).
+    - All mount-level fields (idealRadius, minRadius, idealDistance, delim, radiusOnZero/Delim/Max)
+      share identical values in GameParams and arena_battle.json.
+    """
+    raw = raw_disp if isinstance(raw_disp, dict) else {}
+    bd = base_disp if isinstance(base_disp, dict) else {}
+
+    def _f(key, dft, lo, hi, nd=3):
+        v = raw.get(key)
+        if v is None or v == '':
+            v = dft
+        return round(max(lo, min(hi, float(v))), nd)
+
+    base_sigma = float(bd.get('sigma', 1.0 if is_sec else 2.0))
+    if raw.get('sigma') not in (None, ''):
+        sigma = _f('sigma', base_sigma, 0.5, 5.0, 3)
+    elif sigma_override not in (None, ''):
+        sigma = round(max(0.5, min(5.0, float(sigma_override))), 3)
+    else:
+        sigma = round(max(0.5, min(5.0, base_sigma)), 3)
+
+    ideal_d = _f('idealDistance', float(bd.get('idealDistance', 333.333 if is_sec else 1000.0)), 50.0, 3000.0, 3)
+    if (raw.get('slopeA') not in (None, '') or raw.get('interceptK') not in (None, '')) and (
+            raw.get('idealRadius') in (None, '') or raw.get('minRadius') in (None, '')):
+        base_min = float(bd.get('minRadius', 1.0 if is_sec else 1.5))
+        base_ideal = float(bd.get('idealRadius', 20.0 if is_sec else 10.0))
+        base_a = 1000.0 * (base_ideal - base_min) / ideal_d
+        base_k = 30.0 * base_min
+        slope_a = max(0.0, min(500.0, float(raw['slopeA'] if raw.get('slopeA') not in (None, '') else base_a)))
+        intercept_k = max(0.0, min(6000.0, float(raw['interceptK'] if raw.get('interceptK') not in (None, '') else base_k)))
+        min_r = round(intercept_k / 30.0, 4)
+        ideal_r = round(max(0.01, min_r + slope_a * ideal_d / 1000.0), 4)
+    else:
+        ideal_r = _f('idealRadius', float(bd.get('idealRadius', 20.0 if is_sec else 10.0)), 0.01, 500.0, 4)
+        min_r = _f('minRadius', float(bd.get('minRadius', 1.0 if is_sec else 1.5)), 0.0, 200.0, 4)
+    slope_a_out = round(1000.0 * (ideal_r - min_r) / ideal_d, 3)
+    intercept_k_out = round(30.0 * min_r, 2)
+
+    base_taper_m = float(bd.get('taperDist', 0.0 if is_sec else 133.3333)) * 30.0
+    if raw.get('taperDistM') not in (None, ''):
+        taper_m = round(max(0.0, min(15000.0, float(raw['taperDistM']))), 1)
+    elif raw.get('taperDist') not in (None, ''):
+        taper_m = round(max(0.0, min(15000.0, float(raw['taperDist']) * 30.0)), 1)
+    else:
+        taper_m = round(max(0.0, min(15000.0, base_taper_m)), 1)
+
+    delim = _f('delim', float(bd.get('delim', 0.6 if is_sec else 0.5)), 0.05, 0.95, 3)
+    r_zero = _f('radiusOnZero', float(bd.get('radiusOnZero', 0.1 if is_sec else 0.2)), 0.05, 2.0, 3)
+    r_delim = _f('radiusOnDelim', float(bd.get('radiusOnDelim', 0.8 if is_sec else 0.5)), 0.05, 2.0, 3)
+    r_max = _f('radiusOnMax', float(bd.get('radiusOnMax', 1.0 if is_sec else 0.6)), 0.05, 2.0, 3)
+    normal = bool(raw['normal']) if 'normal' in raw else bool(bd.get('normal', True))
+
+    ui_dict = {
+        'sigma': sigma,
+        'slopeA': slope_a_out,
+        'interceptK': intercept_k_out,
+        'idealRadius': ideal_r,
+        'minRadius': min_r,
+        'idealDistance': ideal_d,
+        'taperDistM': taper_m,
+        'delim': delim,
+        'radiusOnZero': r_zero,
+        'radiusOnDelim': r_delim,
+        'radiusOnMax': r_max,
+        'normal': normal,
+    }
+    battle_dict = {
+        'sigma': sigma,
+        'idealRadius': ideal_r,
+        'minRadius': min_r,
+        'idealDistance': ideal_d,
+        'taperDist': round(taper_m / 30.0, 4),
+        'delim': delim,
+        'radiusOnZero': r_zero,
+        'radiusOnDelim': r_delim,
+        'radiusOnMax': r_max,
+        'normal': normal,
+    }
+    client_comp = {
+        'sigmaCount': sigma,
+        'taperDist': taper_m,
+    }
+    if not is_sec:
+        client_comp['normalDistribution'] = normal
+    client_mount = {
+        'idealRadius': ideal_r,
+        'minRadius': min_r,
+        'idealDistance': ideal_d,
+        'delim': delim,
+        'radiusOnZero': r_zero,
+        'radiusOnDelim': r_delim,
+        'radiusOnMax': r_max,
+    }
+    return ui_dict, battle_dict, client_comp, client_mount
+
+
+def _normalize_f_key(spec, allow_burst=True):
+    """Validate and normalize F-Key configuration (strictly mutually exclusive: none | instructions | burst)."""
+    raw = spec.get('fKey')
+    if not isinstance(raw, dict):
+        return {'mode': 'none'}, None
+    mode = str(raw.get('mode') or 'none').strip().lower()
+    if mode not in ('none', 'instructions', 'burst'):
+        raise ValueError('Invalid F-Key mode: %r (must be none, instructions, or burst)' % (mode,))
+    if mode == 'none':
+        return {'mode': 'none'}, None
+    if mode == 'burst' and not allow_burst:
+        raise ValueError('Alternative Firing Mode (Burst Fire) requires main artillery (surface ships only)')
+
+    if mode == 'burst':
+        braw = raw.get('burst') or {}
+        shots = max(2, min(10, int(braw.get('shotsCount', 3))))
+        interval = round(max(0.2, min(15.0, float(braw.get('burstReloadTime', 1.5)))), 2)
+        full_cd = round(max(1.0, min(180.0, float(braw.get('fullReloadTime', 35.0)))), 1)
+        raw_mods = braw.get('modifiers') or {}
+        clean_mods = {}
+        for mk, bdef in _BURST_BUFF_MAP.items():
+            if mk not in raw_mods or raw_mods[mk] in (None, ''):
+                continue
+            val = float(raw_mods[mk])
+            val = max(float(bdef['min']), min(float(bdef['max']), val))
+            if bdef['kind'] == 'mult':
+                if abs(val - 1.0) > 1e-4:
+                    clean_mods[mk] = round(val, 4)
+            else:
+                if val > 1e-4:
+                    clean_mods[mk] = round(val, 2)
+        norm_ui = {
+            'mode': 'burst',
+            'burst': {
+                'shotsCount': shots,
+                'burstReloadTime': interval,
+                'fullReloadTime': full_cd,
+                'modifiers': clean_mods,
+            },
+        }
+        server_entry = {
+            'fKeyMode': 'burst',
+            'panelShip': 'PASC111',
+            'burst': {
+                'shotsCount': shots,
+                'burstReloadTime': interval,
+                'fullReloadTime': full_cd,
+                'shotIntensity': 1.0,
+                'modifiers': clean_mods,
+                'secondaryAmmoList': [],
+                'secondaryAmmoPool': {},
+            },
+        }
+        return norm_ui, server_entry
+
+    # mode == 'instructions'
+    iraw = raw.get('instructions') or {}
+    rmode = str(iraw.get('rageModeName') or 'main_gun_accuracy')
+    if rmode not in _ICON_PANEL_MAP:
+        rmode = 'main_gun_accuracy'
+    cname = (iraw.get('customName') or u'').strip()[:40]
+    dur = round(max(1.0, min(600.0, float(iraw.get('boostDuration', 30.0)))), 1)
+    dec_delay = round(max(0.0, min(600.0, float(iraw.get('decrementDelay', 45.0)))), 1)
+    dec_count = round(max(0.0, min(100.0, float(iraw.get('decrementCount', 4.0)))), 2)
+    dec_period = round(max(0.1, min(60.0, float(iraw.get('decrementPeriod', 1.0)))), 2)
+    init_prog = round(max(0.0, min(100.0, float(iraw.get('initialProgress', 0.0)))), 1)
+    auto_use = bool(iraw.get('isAutoUsage', False))
+
+    raw_mods = iraw.get('modifiers') or {}
+    clean_mods = {}
+    for mk, bdef in _INST_BUFF_MAP.items():
+        if mk not in raw_mods or raw_mods[mk] in (None, ''):
+            continue
+        if bdef['kind'] == 'bool':
+            if bool(raw_mods[mk]):
+                clean_mods[mk] = True
+        else:
+            val = float(raw_mods[mk])
+            val = max(float(bdef['min']), min(float(bdef['max']), val))
+            if bdef['kind'] == 'mult':
+                if abs(val - 1.0) > 1e-4:
+                    clean_mods[mk] = round(val, 4)
+            else:
+                if val > 1e-6:
+                    clean_mods[mk] = round(val, 4)
+
+    raw_trigs = iraw.get('triggers') or {}
+    clean_trigs = {}
+    for tk, tdef in _TRIGGER_MAP.items():
+        tv = raw_trigs.get(tk)
+        if tv is None or tv == '':
+            continue
+        if tdef['hasStep']:
+            if isinstance(tv, dict):
+                prog = max(0.0, min(100.0, float(tv.get('progress', 0.0) or 0.0)))
+                step = max(1.0, min(5000000.0, float(tv.get('step', tdef['defaultStep']) or tdef['defaultStep'])))
+            else:
+                prog = max(0.0, min(100.0, float(tv or 0.0)))
+                step = float(tdef['defaultStep'])
+            if prog > 1e-6:
+                clean_trigs[tk] = {'progress': round(prog, 3), 'step': round(step, 1)}
+        else:
+            prog = max(0.0, min(100.0, float(tv or 0.0)))
+            if prog > 1e-6:
+                clean_trigs[tk] = round(prog, 3)
+
+    if not clean_trigs and init_prog < 100.0:
+        raise ValueError(u'作战指令至少需要设置一个触发蓄力条件（或将初始进度设为 100%）')
+    if not clean_mods:
+        raise ValueError(u'作战指令至少需要启用一个生效增益效果')
+
+    norm_ui = {
+        'mode': 'instructions',
+        'instructions': {
+            'customName': cname,
+            'rageModeName': rmode,
+            'boostDuration': dur,
+            'decrementDelay': dec_delay,
+            'decrementCount': dec_count,
+            'decrementPeriod': dec_period,
+            'initialProgress': init_prog,
+            'isAutoUsage': auto_use,
+            'modifiers': clean_mods,
+            'triggers': clean_trigs,
+        },
+    }
+    server_entry = {
+        'fKeyMode': 'instructions',
+        'customName': cname,
+        'panelShip': _ICON_PANEL_MAP[rmode],
+        'instructions': dict(norm_ui['instructions']),
+    }
+    return norm_ui, server_entry
+
+
+def _save_combat_order(ship_sid, server_entry):
+    doc = (CAT.read_json(CAT.CUSTOM_COMBAT_ORDERS_PATH)
+           if os.path.isfile(CAT.CUSTOM_COMBAT_ORDERS_PATH)
+           else {'schema': 1, 'ships': {}})
+    ships_map = doc.setdefault('ships', {})
+    if server_entry:
+        ships_map[str(ship_sid)] = server_entry
+    else:
+        ships_map.pop(str(ship_sid), None)
+    write_json(CAT.CUSTOM_COMBAT_ORDERS_PATH, doc, compact=False)
+
+
+def _stock_component_hps(stock_dump, stock_ship_name, comp_kind, comp_name):
+    if not stock_dump:
+        return []
+    srec = stock_dump.get('ships', {}).get(stock_ship_name) or stock_dump.get('carriers', {}).get(stock_ship_name)
+    if not srec:
+        return []
+    comp = (srec.get(comp_kind) or {}).get(comp_name)
+    if not comp:
+        return []
+    return [m['hp'] for m in comp.get('mounts', ()) if m.get('hp')]
+
+
+def _build_mount_from_donor(off_records, donor, overrides, hl_key, fallback_derive=None):
+    """Build a client $components mount record from either a stock donor or a T11 supership donor."""
+    if donor and donor.get('isSupership'):
+        src_rec = off_records.get(donor['sourceRecord'], {})
+        src_mount = src_rec.get('$components', {}).get(donor['sourceComp'], {}).get('$set', {}).get(donor['sourceHp'])
+        if src_mount:
+            out = copy.deepcopy(src_mount)
+            mset = out.setdefault('$set', {})
+            for k, v in overrides.items():
+                mset[k] = v
+            if hl_key and isinstance(mset.get(hl_key), dict):
+                mset[hl_key].setdefault('$set', {})['splashBoxes'] = []
+            return out
+    dpath = [donor['shipName'], donor['comp'], donor['hp']] if donor else list(fallback_derive)
+    mset = dict(overrides)
+    if hl_key:
+        mset[hl_key] = {
+            '$derive': dpath + [hl_key],
+            '$drop': [],
+            '$set': {'splashBoxes': []},
+        }
+    return {
+        '$derive': dpath,
+        '$drop': [],
+        '$set': mset,
+    }
 
 
 def _calc_pool_and_weights(capacity, roster, custom_weights=None):
@@ -878,6 +1191,8 @@ def delete_custom_ship(ship_id, _skip_running_check=False):
             cc = CAT.read_json(CAT.CUSTOM_CONSUMABLES_PATH)
             cc.get('ships', {}).pop(entry['recordName'], None)
             write_json(CAT.CUSTOM_CONSUMABLES_PATH, cc, compact=False)
+        if os.path.isfile(CAT.CUSTOM_COMBAT_ORDERS_PATH):
+            _save_combat_order(ship_sid, None)
 
         # 5. Remove MO keys
         mo = CAT.read_mo_raw(CAT.MO_PATH)
@@ -954,9 +1269,10 @@ def install_custom_ship(spec):
     if not display_name:
         raise ValueError('Display name is required')
     description = (spec.get('description') or (u'Custom %s based on %s.' % (base['species'], base['title']))).strip()
-    level = max(8, min(10, int(spec.get('level', base['level']))))
+    level = max(8, min(11, int(spec.get('level', base['level']))))
     coal_price = max(1, int(spec.get('coalPrice', 100000)))
     gold_price = max(1, int(spec.get('goldPrice', 20000)))
+    fkey_norm, fkey_server = _normalize_f_key(spec, allow_burst=True)
 
     # Hull overrides
     hp = max(1000, int(spec.get('hp', base['hp'])))
@@ -1117,6 +1433,16 @@ def install_custom_ship(spec):
         items = CAT.read_json(os.path.join(DATA, 'items.json'))
         ext = CAT.read_json(os.path.join(DATA, 'ship-extensions.json'))
         off = CAT.read_json(CAT.OFFLINE_SHIPS_PATH)
+        stock_dump = CAT.read_json(CAT.STOCK_DUMP_PATH) if os.path.isfile(CAT.STOCK_DUMP_PATH) else {}
+
+        # Merge stock battle tables with ship-extensions battle tables so T11 superships & shells resolve uniformly
+        all_shells_b = dict(battle['shells'])
+        all_shells_b.update(ext.get('battle', {}).get('shells', {}))
+        def _btable(tbl_name, sid_k):
+            v = battle.get(tbl_name, {}).get(sid_k)
+            if v is not None:
+                return v
+            return ext.get('battle', {}).get(tbl_name, {}).get(sid_k)
 
         used_ids = set(ships.keys()) | set(items.keys()) | set(battle['shells'].keys()) | set(ext['battle'].get('shells', {}).keys())
         used_indices = set()
@@ -1152,28 +1478,72 @@ def install_custom_ship(spec):
         # Pick valid donor shell templates for HE & AP
         he_src_id = str(guns_spec.get('heDonorId') or primary_donor.get('heId') or base['guns'].get('heId') or '4276077264')
         ap_src_id = str(guns_spec.get('apDonorId') or primary_donor.get('apId') or base['guns'].get('apId') or '4277125840')
-        he_src_battle = battle['shells'].get(he_src_id) or battle['shells']['4276077264']
-        ap_src_battle = battle['shells'].get(ap_src_id) or battle['shells']['4277125840']
+        he_src_battle = all_shells_b.get(he_src_id) or battle['shells']['4276077264']
+        ap_src_battle = all_shells_b.get(ap_src_id) or battle['shells']['4277125840']
 
         he_tpl = guns_spec.get('heTemplate') or primary_donor.get('heTemplate') or base['guns'].get('heTemplate') or 'PJPA018_Shell_460mm_HE_C_Type_0'
         ap_tpl = guns_spec.get('apTemplate') or primary_donor.get('apTemplate') or base['guns'].get('apTemplate') or 'PJPA017_Shell_460mm_AP_APC_Type_91'
 
-        # Clamp shell velocities to client ISA atmosphere safety limit (<39 km peak at 45 deg,
-        # well below the 44.3 km NaN threshold in WorldOfWarships.exe precalculate_pitches)
+        # Extended HE & AP shell ballistics / ricochet / normalization / fuse parameters
+        def _opt_f(dct, key, dft, lo, hi, nd=4):
+            v = dct.get(key)
+            if v is None or v == '':
+                v = dft
+            return round(max(lo, min(hi, float(v))), nd)
+
+        he_cal_mm = _opt_f(guns_spec, 'heCaliberMm', float(he_src_battle['bulletDiametr']) * 1000.0, 20.0, 1000.0, 1)
+        he_diam = round(he_cal_mm / 1000.0, 4)
+        he_mass = _opt_f(guns_spec, 'heMass', float(he_src_battle['bulletMass']), 1.0, 20000.0, 2)
+        he_drag = _opt_f(guns_spec, 'heDrag', float(he_src_battle['bulletAirDrag']), 0.05, 2.0, 4)
+
+        ap_cal_mm = _opt_f(guns_spec, 'apCaliberMm', float(ap_src_battle['bulletDiametr']) * 1000.0, 20.0, 1000.0, 1)
+        ap_diam = round(ap_cal_mm / 1000.0, 4)
+        ap_mass = _opt_f(guns_spec, 'apMass', float(ap_src_battle['bulletMass']), 1.0, 20000.0, 2)
+        ap_drag = _opt_f(guns_spec, 'apDrag', float(ap_src_battle['bulletAirDrag']), 0.05, 2.0, 4)
+        ap_ricochet = _opt_f(guns_spec, 'apRicochet', float(ap_src_battle.get('bulletRicochetAt', 45.0)), 0.0, 90.0, 2)
+        ap_always_ric = _opt_f(guns_spec, 'apAlwaysRicochet', float(ap_src_battle.get('bulletAlwaysRicochetAt', 60.0)), ap_ricochet, 90.0, 2)
+        ap_norm = _opt_f(guns_spec, 'apNormalize', float(ap_src_battle.get('bulletCapNormalizeMaxAngle', 6.0)), 0.0, 45.0, 2)
+        ap_det = _opt_f(guns_spec, 'apDetonator', float(ap_src_battle.get('bulletDetonator', 0.033)), 0.001, 0.5, 4)
+        ap_det_thr = _opt_f(guns_spec, 'apDetonatorThreshold', float(ap_src_battle.get('bulletDetonatorThreshold', 30.0)), 1.0, 500.0, 1)
+
+        # Normalize Main & Secondary Dispersion Formulas (synced to both client & server)
+        bh = base['hullMid']
+        base_main_disp_raw = copy.deepcopy(_btable('ships', base_sid)[bh][base['artMid']]['dispersion'][0])
+        main_disp_ui, main_disp_b, main_disp_comp, main_disp_mount = _normalize_dispersion(
+            guns_spec.get('dispersion'), base_main_disp_raw, is_sec=False, sigma_override=guns_spec.get('sigma'))
+        gun_sigma = main_disp_ui['sigma']
+
+        # Clamp shell velocities using FINAL EDITED (mass, diam, drag) to stay safely under
+        # the 44.3 km NaN threshold in WorldOfWarships.exe precalculate_pitches!
         warnings = []
         spec_saved = copy.deepcopy(spec)
-        he_max_v = safe_max_bullet_speed(he_src_battle['bulletMass'], he_src_battle['bulletDiametr'], he_src_battle['bulletAirDrag'])
+        he_max_v = safe_max_bullet_speed(he_mass, he_diam, he_drag)
         if he_spd > he_max_v:
             warnings.append('HE velocity clamped %.0f -> %.0f m/s (client 0.7.12 ISA 44.3km pitch-table safety limit)' % (he_spd, he_max_v))
             he_spd = he_max_v
-            if isinstance(spec_saved.get('guns'), dict):
-                spec_saved['guns']['heSpeed'] = he_spd
-        ap_max_v = safe_max_bullet_speed(ap_src_battle['bulletMass'], ap_src_battle['bulletDiametr'], ap_src_battle['bulletAirDrag'])
+        ap_max_v = safe_max_bullet_speed(ap_mass, ap_diam, ap_drag)
         if ap_spd > ap_max_v:
             warnings.append('AP velocity clamped %.0f -> %.0f m/s (client 0.7.12 ISA 44.3km pitch-table safety limit)' % (ap_spd, ap_max_v))
             ap_spd = ap_max_v
-            if isinstance(spec_saved.get('guns'), dict):
-                spec_saved['guns']['apSpeed'] = ap_spd
+
+        if isinstance(spec_saved.get('guns'), dict):
+            spec_saved['guns'].update({
+                'sigma': gun_sigma,
+                'dispersion': main_disp_ui,
+                'heSpeed': he_spd,
+                'heCaliberMm': he_cal_mm,
+                'heMass': he_mass,
+                'heDrag': he_drag,
+                'apSpeed': ap_spd,
+                'apCaliberMm': ap_cal_mm,
+                'apMass': ap_mass,
+                'apDrag': ap_drag,
+                'apRicochet': ap_ricochet,
+                'apAlwaysRicochet': ap_always_ric,
+                'apNormalize': ap_norm,
+                'apDetonator': ap_det,
+                'apDetonatorThreshold': ap_det_thr,
+            })
 
         # 1. Build offline_ships.json records
         recs = off['records']
@@ -1188,9 +1558,9 @@ def install_custom_ship(spec):
             'alphaDamage': round(he_dmg, 1),
             'damage': round(he_dmg * 0.75, 1),
             'bulletSpeed': round(he_spd, 1),
-            'bulletDiametr': he_src_battle['bulletDiametr'],
-            'bulletMass': he_src_battle['bulletMass'],
-            'bulletAirDrag': he_src_battle['bulletAirDrag'],
+            'bulletDiametr': he_diam,
+            'bulletMass': he_mass,
+            'bulletAirDrag': he_drag,
             'alphaPiercingHE': round(he_pen, 1),
             'burnProb': round(he_fire, 4),
             'costCR': 100,
@@ -1206,25 +1576,35 @@ def install_custom_ship(spec):
             'ammoType': 'AP',
             'alphaDamage': round(ap_dmg, 1),
             'bulletSpeed': round(ap_spd, 1),
-            'bulletDiametr': ap_src_battle['bulletDiametr'],
-            'bulletMass': ap_src_battle['bulletMass'],
-            'bulletAirDrag': ap_src_battle['bulletAirDrag'],
+            'bulletDiametr': ap_diam,
+            'bulletMass': ap_mass,
+            'bulletAirDrag': ap_drag,
             'bulletKrupp': round(ap_krupp, 1),
-            'bulletDetonatorThreshold': ap_src_battle['bulletDetonatorThreshold'],
+            'bulletRicochetAt': ap_ricochet,
+            'bulletAlwaysRicochetAt': ap_always_ric,
+            'bulletCapNormalizeMaxAngle': ap_norm,
+            'bulletDetonator': ap_det,
+            'bulletDetonatorThreshold': ap_det_thr,
             'costCR': 100,
             'typeinfo': {'nation': base['nation'], 'species': 'Artillery', 'type': 'Projectile'},
         }
         owned_records.append(ap_rec_name)
 
-        # Units
+        # Units (resolve stock $template if base is a T11 supership)
+        is_ss_base = bool(base.get('isSupership'))
+        base_off_rec = copy.deepcopy(recs[base['name']]) if is_ss_base else None
+        def _unit_tpl(mod_name):
+            if is_ss_base and mod_name in recs and recs[mod_name].get('$template'):
+                return recs[mod_name]['$template']
+            return mod_name
         unit_rows = [
-            (hull_rec_name, ids['hullIdx'], ids['hullId'], 'HullUnit', base['hullModName']),
-            (art_rec_name, ids['artIdx'], ids['artId'], 'ArtilleryUnit', base['artModName']),
-            (suo_rec_name, ids['suoIdx'], ids['suoId'], 'SuoUnit', base['suoModName']),
-            (eng_rec_name, ids['engIdx'], ids['engId'], 'EngineUnit', base['engModName']),
+            (hull_rec_name, ids['hullIdx'], ids['hullId'], 'HullUnit', _unit_tpl(base['hullModName'])),
+            (art_rec_name, ids['artIdx'], ids['artId'], 'ArtilleryUnit', _unit_tpl(base['artModName'])),
+            (suo_rec_name, ids['suoIdx'], ids['suoId'], 'SuoUnit', _unit_tpl(base['suoModName'])),
+            (eng_rec_name, ids['engIdx'], ids['engId'], 'EngineUnit', _unit_tpl(base['engModName'])),
         ]
         if has_torp:
-            unit_rows.append((torp_rec_name, ids['torpIdx'], ids['torpId'], 'TorpedoesUnit', base['torpModName']))
+            unit_rows.append((torp_rec_name, ids['torpIdx'], ids['torpId'], 'TorpedoesUnit', _unit_tpl(base['torpModName'])))
         for uname, uidx, uid, uspecies, utpl in unit_rows:
             recs[uname] = {
                 '$template': utpl,
@@ -1271,16 +1651,35 @@ def install_custom_ship(spec):
         sec_spd = max(200.0, float(sec_spec.get('bulletSpeed', base['secSlots'][0]['bulletSpeed']))) if has_sec else 800.0
         sec_fire = max(0.0, min(1.0, float(sec_spec.get('burnProb', base['secSlots'][0]['burnProb'])))) if has_sec else 0.05
 
+        sec_disp_ui = sec_disp_b = sec_disp_comp = sec_disp_mount = None
+        sec_pen = 21.0
+        sec_mass = 25.0
+        sec_drag = 0.35
+        sec_diam = 0.127
         if has_sec:
             sec_donor0 = next((d for _, d in chosen_secs if d is not None), None)
             sec_src_id = str(sec_donor0['ammoId'] if sec_donor0 and sec_donor0.get('ammoId') else base['secSlots'][0]['ammoId'] or '4273980112')
-            sec_src_sh = battle['shells'].get(sec_src_id) or battle['shells']['4273980112']
-            sec_max_v = safe_max_bullet_speed(sec_src_sh['bulletMass'], sec_src_sh['bulletDiametr'], sec_src_sh['bulletAirDrag'])
+            sec_src_sh = all_shells_b.get(sec_src_id) or battle['shells']['4273980112']
+            sec_pen = _opt_f(sec_spec, 'alphaPiercingHE', float(sec_src_sh.get('alphaPiercingHE', 21.0)), 1.0, 500.0, 1)
+            sec_mass = _opt_f(sec_spec, 'bulletMass', float(sec_src_sh.get('bulletMass', 25.0)), 0.5, 5000.0, 2)
+            sec_drag = _opt_f(sec_spec, 'bulletAirDrag', float(sec_src_sh.get('bulletAirDrag', 0.35)), 0.05, 2.0, 4)
+            sec_diam = float(sec_src_sh.get('bulletDiametr', 0.127))
+            sec_max_v = safe_max_bullet_speed(sec_mass, sec_diam, sec_drag)
             if sec_spd > sec_max_v:
                 warnings.append('Secondary velocity clamped %.0f -> %.0f m/s (client 0.7.12 ISA 44.3km pitch-table safety limit)' % (sec_spd, sec_max_v))
                 sec_spd = sec_max_v
-                if isinstance(spec_saved.get('secondaries'), dict):
-                    spec_saved['secondaries']['bulletSpeed'] = sec_spd
+            base_secs_raw = _btable('secondaries', base_sid)[bh]
+            base_sec_disp_raw = (base_secs_raw[0].get('dispersion') or [{}])[0] if base_secs_raw else {}
+            sec_disp_ui, sec_disp_b, sec_disp_comp, sec_disp_mount = _normalize_dispersion(
+                sec_spec.get('dispersion'), base_sec_disp_raw, is_sec=True)
+            if isinstance(spec_saved.get('secondaries'), dict):
+                spec_saved['secondaries'].update({
+                    'bulletSpeed': sec_spd,
+                    'alphaPiercingHE': sec_pen,
+                    'bulletMass': sec_mass,
+                    'bulletAirDrag': sec_drag,
+                    'dispersion': sec_disp_ui,
+                })
             sec_tpl = (sec_donor0.get('shellTemplate') if sec_donor0 else None) or 'PJPA018_Shell_460mm_HE_C_Type_0'
             recs[sec_shell_name] = {
                 '$template': sec_tpl,
@@ -1291,10 +1690,10 @@ def install_custom_ship(spec):
                 'alphaDamage': round(sec_dmg, 1),
                 'damage': round(sec_dmg * 0.5, 1),
                 'bulletSpeed': round(sec_spd, 1),
-                'bulletDiametr': sec_src_sh['bulletDiametr'],
-                'bulletMass': sec_src_sh['bulletMass'],
-                'bulletAirDrag': sec_src_sh['bulletAirDrag'],
-                'alphaPiercingHE': sec_src_sh.get('alphaPiercingHE', 21.0),
+                'bulletDiametr': sec_diam,
+                'bulletMass': sec_mass,
+                'bulletAirDrag': sec_drag,
+                'alphaPiercingHE': sec_pen,
                 'burnProb': round(sec_fire, 4),
                 'costCR': 20,
                 'typeinfo': {'nation': base['nation'], 'species': 'Artillery', 'type': 'Projectile'},
@@ -1302,8 +1701,20 @@ def install_custom_ship(spec):
             owned_records.append(sec_shell_name)
 
         # Build ShipUpgradeInfo & $components for the custom ship
-        base_stock_ship = ships[base_sid]
-        drop_mods = [m['name'] for m in base_stock_ship['modules'].values()]
+        base_stock_ship = ext['port'][base_sid] if is_ss_base else ships[base_sid]
+        tpl_ship_name = base_off_rec['$template'] if is_ss_base else base['name']
+        if is_ss_base:
+            tpl_stock_ship = next((v for v in ships.values() if v.get('name') == tpl_ship_name), None)
+            drop_mods = [m['name'] for m in tpl_stock_ship['modules'].values()] if tpl_stock_ship else []
+            ss_sui_set = base_off_rec.get('$components', {}).get('ShipUpgradeInfo', {}).get('$set', {})
+            def _sui_derive(mod_name):
+                d = (ss_sui_set.get(mod_name) or {}).get('$derive')
+                return list(d) if d else [tpl_ship_name, 'ShipUpgradeInfo', _unit_tpl(mod_name)]
+        else:
+            drop_mods = [m['name'] for m in base_stock_ship['modules'].values()]
+            def _sui_derive(mod_name):
+                return [base['name'], 'ShipUpgradeInfo', mod_name]
+
         hull_comps_clean = copy.deepcopy(base['hullCompMap'])
         hull_comps_clean['artillery'] = ['A_CustomArtillery']
         if has_torp:
@@ -1319,61 +1730,60 @@ def install_custom_ship(spec):
             'costGold': gold_price,
             'costSaleGold': 0,
             hull_rec_name: {
-                '$derive': [base['name'], 'ShipUpgradeInfo', base['hullModName']],
+                '$derive': _sui_derive(base['hullModName']),
                 '$drop': [],
                 '$set': {'prev': '', 'nextShips': [], 'components': hull_comps_clean},
             },
             art_rec_name: {
-                '$derive': [base['name'], 'ShipUpgradeInfo', base['artModName']],
+                '$derive': _sui_derive(base['artModName']),
                 '$drop': [],
                 '$set': {'prev': '', 'nextShips': [], 'components': {'artillery': ['A_CustomArtillery']}},
             },
             suo_rec_name: {
-                '$derive': [base['name'], 'ShipUpgradeInfo', base['suoModName']],
+                '$derive': _sui_derive(base['suoModName']),
                 '$drop': [],
                 '$set': {'prev': '', 'nextShips': [], 'components': {'fireControl': base['hullCompMap'].get('fireControl') or ['A1_FireControl']}},
             },
             eng_rec_name: {
-                '$derive': [base['name'], 'ShipUpgradeInfo', base['engModName']],
+                '$derive': _sui_derive(base['engModName']),
                 '$drop': [],
                 '$set': {'prev': '', 'nextShips': [], 'components': {'engine': base['hullCompMap'].get('engine') or ['EngineDefault']}},
             },
         }
         if has_torp:
             sui_set[torp_rec_name] = {
-                '$derive': [base['name'], 'ShipUpgradeInfo', base['torpModName']],
+                '$derive': _sui_derive(base['torpModName']),
                 '$drop': [],
                 '$set': {'prev': '', 'nextShips': [], 'components': {'torpedoes': [torp_comp_new]}},
             }
 
-        # Build A_CustomArtillery: derive top from primary_donor's ship/comp, mount each HP from its chosen donor!
+        # Build A_CustomArtillery: derive top from stock component, drop any foreign stock HPs, mount each HP from its chosen donor!
         art_set = {'maxDist': round(gun_dist_km * 1000.0, 1)}
-        # Drop any extra HP_*GM_* from primary donor that doesn't exist on our base hull
+        art_set.update(main_disp_comp)
         base_hp_names = set(bslot['hp'] for bslot, _, _ in chosen_main)
-        primary_base_ship = base_map.get(primary_donor['shipSid'])
-        art_drop = []
-        if primary_base_ship:
-            for m in primary_base_ship['mainSlots']:
-                if m['hp'] not in base_hp_names:
-                    art_drop.append(m['hp'])
+        if primary_donor.get('isSupership'):
+            art_top_derive = list(primary_donor.get('artDerive') or [tpl_ship_name, 'A_Artillery'])
+        else:
+            art_top_derive = [primary_donor['shipName'], primary_donor['comp']]
+        src_stock_art_hps = _stock_component_hps(stock_dump, art_top_derive[0], 'artillery', art_top_derive[1])
+        if not src_stock_art_hps:
+            primary_base_ship = base_map.get(primary_donor['shipSid'])
+            if primary_base_ship and not primary_base_ship.get('isSupership'):
+                src_stock_art_hps = [m['hp'] for m in primary_base_ship['mainSlots']]
+        art_drop = [hp_n for hp_n in src_stock_art_hps if hp_n not in base_hp_names]
         for bslot, donor, slot_rot in chosen_main:
-            art_set[bslot['hp']] = {
-                '$derive': [donor['shipName'], donor['comp'], donor['hp']],
-                '$drop': [],
-                '$set': {
-                    'ammoList': [he_rec_name, ap_rec_name],
-                    'shotDelay': round(gun_delay, 2),
-                    'rotationSpeed': [round(slot_rot, 2), round(slot_rot, 2)],
-                    'horizSector': list(bslot['horizSector']),
-                    'deadZone': [],
-                    'position': list(bslot['position']),
-                    'HitLocationArtillery': {
-                        '$derive': [donor['shipName'], donor['comp'], donor['hp'], 'HitLocationArtillery'],
-                        '$drop': [],
-                        '$set': {'splashBoxes': []},
-                    },
-                },
+            m_ov = {
+                'ammoList': [he_rec_name, ap_rec_name],
+                'shotDelay': round(gun_delay, 2),
+                'rotationSpeed': [round(slot_rot, 2), round(slot_rot, 2)],
+                'horizSector': list(bslot['horizSector']),
+                'deadZone': [],
+                'position': list(bslot['position']),
             }
+            m_ov.update(main_disp_mount)
+            art_set[bslot['hp']] = _build_mount_from_donor(
+                recs, donor, m_ov, 'HitLocationArtillery',
+            )
 
         # Build ShipAbilities (5 slots)
         sa_set = {}
@@ -1384,88 +1794,106 @@ def install_custom_ship(spec):
             else:
                 abils_val = []
             sa_set['AbilitySlot%d' % si] = {
-                '$derive': [base['name'], 'ShipAbilities', 'AbilitySlot%d' % si],
+                '$derive': [tpl_ship_name, 'ShipAbilities', 'AbilitySlot%d' % si],
                 '$drop': [],
                 '$set': {'slot': si, 'abils': abils_val},
             }
 
-        ship_components = {
-            'ShipUpgradeInfo': {
-                '$derive': [base['name'], 'ShipUpgradeInfo'],
-                '$drop': sorted(drop_mods),
-                '$set': sui_set,
-            },
-            'ShipAbilities': {
-                '$derive': [base['name'], 'ShipAbilities'],
-                '$drop': [],
-                '$set': sa_set,
-            },
-            'A_CustomArtillery': {
-                '$derive': [primary_donor['shipName'], primary_donor['comp']],
-                '$drop': sorted(art_drop),
-                '$set': art_set,
-            },
+        ship_components = {}
+        if is_ss_base:
+            # Preserve T11 hull, engine, fireControl, airDefense, directors, finders, radars, airArmament
+            for ck, cv in (base_off_rec.get('$components') or {}).items():
+                if ck in ('ShipUpgradeInfo', 'ShipAbilities', 'A_Artillery', 'A_ATBA') or 'Torpedoes' in ck:
+                    continue
+                ship_components[ck] = copy.deepcopy(cv)
+        ship_components['ShipUpgradeInfo'] = {
+            '$derive': [tpl_ship_name, 'ShipUpgradeInfo'],
+            '$drop': sorted(set(drop_mods)),
+            '$set': sui_set,
+        }
+        ship_components['ShipAbilities'] = {
+            '$derive': [tpl_ship_name, 'ShipAbilities'],
+            '$drop': [],
+            '$set': sa_set,
+        }
+        ship_components['A_CustomArtillery'] = {
+            '$derive': art_top_derive,
+            '$drop': sorted(set(art_drop)),
+            '$set': art_set,
         }
 
         if has_torp:
             t_set = {}
+            torp_base_hps = set(tslot['hp'] for tslot, _ in chosen_torps)
+            if is_ss_base:
+                ss_tcomp = (base_off_rec.get('$components') or {}).get(base['torpComp'], {})
+                torp_top_derive = list(ss_tcomp.get('$derive') or [tpl_ship_name, 'A_Torpedoes'])
+                torp_drop = [hp_n for hp_n in _stock_component_hps(stock_dump, torp_top_derive[0], 'torpedoes', torp_top_derive[1]) if hp_n not in torp_base_hps]
+            else:
+                torp_top_derive = [base['name'], base['torpComp']]
+                torp_drop = []
             for tslot, tdonor in chosen_torps:
-                t_set[tslot['hp']] = {
-                    '$derive': [tdonor['shipName'], tdonor['comp'], tdonor['hp']],
-                    '$drop': [],
-                    '$set': {
+                t_set[tslot['hp']] = _build_mount_from_donor(
+                    recs, tdonor,
+                    {
                         'ammoList': [torp_proj_name],
                         'shotDelay': round(t_delay, 2),
                         'torpedoAngles': [round(t_narrow, 2), round(t_wide, 2)],
                         'horizSector': list(tslot['sector']),
                         'deadZone': list(tslot['closed']),
                         'position': list(tslot['position']),
-                        'HitLocationTorpedo': {
-                            '$derive': [tdonor['shipName'], tdonor['comp'], tdonor['hp'], 'HitLocationTorpedo'],
-                            '$drop': [],
-                            '$set': {'splashBoxes': []},
-                        },
                     },
-                }
+                    'HitLocationTorpedo',
+                )
             ship_components[torp_comp_new] = {
-                '$derive': [base['name'], base['torpComp']],
-                '$drop': [],
+                '$derive': torp_top_derive,
+                '$drop': sorted(set(torp_drop)),
                 '$set': t_set,
             }
 
         if has_sec and base['atbaComp']:
             s_set = {'maxDist': round(sec_dist_km * 1000.0, 1)}
+            if sec_disp_comp:
+                s_set.update(sec_disp_comp)
+            sec_base_hps = set(sslot['hp'] for sslot, _ in chosen_secs if sslot.get('hp'))
+            if is_ss_base:
+                ss_scomp = (base_off_rec.get('$components') or {}).get(base['atbaComp'], {})
+                sec_top_derive = list(ss_scomp.get('$derive') or [tpl_ship_name, 'A_ATBA'])
+                sec_drop = [hp_n for hp_n in _stock_component_hps(stock_dump, sec_top_derive[0], 'atba', sec_top_derive[1]) if hp_n not in sec_base_hps]
+            else:
+                sec_top_derive = [base['name'], base['atbaComp']]
+                sec_drop = []
             for sslot, sdonor in chosen_secs:
                 if not sslot.get('hp'):
                     continue
-                if sdonor is not None:
-                    src_ship, src_comp, src_hp = sdonor['shipName'], sdonor['comp'], sdonor['hp']
-                    has_hl = sdonor.get('hasHitLocationATBA', True)
-                else:
-                    src_ship, src_comp, src_hp = base['name'], base['atbaComp'], sslot['hp']
-                    has_hl = sslot.get('hasHitLocationATBA', True)
                 mount_set = {
                     'ammoList': [sec_shell_name],
                     'shotDelay': round(sec_delay, 2),
                 }
+                if sec_disp_mount:
+                    mount_set.update(sec_disp_mount)
                 if sslot.get('horizSector'):
                     mount_set['horizSector'] = list(sslot['horizSector'])
                 if 'deadZone' in sslot:
                     mount_set['deadZone'] = list(sslot['deadZone'])
-                if has_hl:
-                    mount_set['HitLocationATBA'] = {
-                        '$derive': [src_ship, src_comp, src_hp, 'HitLocationATBA'],
-                        '$drop': [],
-                        '$set': {'splashBoxes': []},
+                has_hl = (sdonor.get('hasHitLocationATBA', True) if sdonor is not None else sslot.get('hasHitLocationATBA', True))
+                if sdonor is not None:
+                    s_set[sslot['hp']] = _build_mount_from_donor(
+                        recs, sdonor, mount_set, 'HitLocationATBA' if has_hl else None)
+                elif is_ss_base:
+                    ss_self_donor = {
+                        'isSupership': True, 'sourceRecord': base['name'],
+                        'sourceComp': base['atbaComp'], 'sourceHp': sslot['hp'],
                     }
-                s_set[sslot['hp']] = {
-                    '$derive': [src_ship, src_comp, src_hp],
-                    '$drop': [],
-                    '$set': mount_set,
-                }
+                    s_set[sslot['hp']] = _build_mount_from_donor(
+                        recs, ss_self_donor, mount_set, 'HitLocationATBA' if has_hl else None)
+                else:
+                    s_set[sslot['hp']] = _build_mount_from_donor(
+                        recs, None, mount_set, 'HitLocationATBA' if has_hl else None,
+                        fallback_derive=[base['name'], base['atbaComp'], sslot['hp']])
             ship_components['A_CustomATBA'] = {
-                '$derive': [base['name'], base['atbaComp']],
-                '$drop': [],
+                '$derive': sec_top_derive,
+                '$drop': sorted(set(sec_drop)),
                 '$set': s_set,
             }
 
@@ -1474,9 +1902,25 @@ def install_custom_ship(spec):
         if not base_permos:
             base_permos = [4168642480]  # PCEP120_Permo_Upgr_10_lvl
         permo_id = int(base_permos[0])
-        permo_name = items.get(str(permo_id), {}).get('name', 'PCEP120_Permo_Upgr_10_lvl')
+        permo_name = items.get(str(permo_id), {}).get('name') or ext.get('items', {}).get(str(permo_id), {}).get('name')
+        if not permo_name:
+            # Ensure permo_id exists in stock items.json for ship_extensions validation
+            permo_id = 4168642480
+            permo_name = items.get(str(permo_id), {}).get('name', 'PCEP120_Permo_Upgr_10_lvl')
 
         remove_list = list(base['dropComps'])
+        if is_ss_base:
+            # Remove stock template's original artillery/torp/atba if not already removed
+            tpl_dump = (stock_dump.get('ships') or {}).get(tpl_ship_name) or {}
+            for ak in (tpl_dump.get('artillery') or {}).keys():
+                if ak not in ship_components and ak not in remove_list:
+                    remove_list.append(ak)
+            for tk in (tpl_dump.get('torpedoes') or {}).keys():
+                if tk not in ship_components and tk not in remove_list:
+                    remove_list.append(tk)
+            for sk_c in (tpl_dump.get('atba') or {}).keys():
+                if sk_c not in ship_components and sk_c not in remove_list:
+                    remove_list.append(sk_c)
         if has_torp and base['torpComp'] and base['torpComp'] not in remove_list:
             remove_list.append(base['torpComp'])
         if has_sec and base['atbaComp'] and 'A_CustomATBA' in ship_components and base['atbaComp'] not in remove_list:
@@ -1500,7 +1944,7 @@ def install_custom_ship(spec):
                 raise RuntimeError('Client ShipUpgradeInfo component validation failed: ' + ', '.join(missing_refs))
 
         recs[ship_rec_name] = {
-            '$template': base['name'],
+            '$template': tpl_ship_name,
             '$remove': sorted(set(remove_list)),
             'id': ids['shipId'],
             'index': ids['shipIdx'],
@@ -1552,7 +1996,7 @@ def install_custom_ship(spec):
             'abilities': port_abilities,
             'modules': port_mods,
         }
-        ext['assets'][ship_sid] = _pick_valid_assets(ext)
+        ext['assets'][ship_sid] = (list(ext['assets'][base_sid]) if is_ss_base and ext.get('assets', {}).get(base_sid) else _pick_valid_assets(ext))
         ext['arena']['health'][ship_sid] = {hull_mid: hp}
         ext['arena']['motion'][ship_sid] = {hull_mid: [round(speed, 2), round(turn, 1), round(rudder, 2)]}
 
@@ -1561,11 +2005,22 @@ def install_custom_ship(spec):
         he_b['alphaDamage'] = round(he_dmg, 1)
         he_b['bulletSpeed'] = round(he_spd, 1)
         he_b['alphaPiercingHE'] = round(he_pen, 1)
+        he_b['bulletDiametr'] = he_diam
+        he_b['bulletMass'] = he_mass
+        he_b['bulletAirDrag'] = he_drag
 
         ap_b = copy.deepcopy(ap_src_battle)
         ap_b['alphaDamage'] = round(ap_dmg, 1)
         ap_b['bulletSpeed'] = round(ap_spd, 1)
         ap_b['bulletKrupp'] = round(ap_krupp, 1)
+        ap_b['bulletDiametr'] = ap_diam
+        ap_b['bulletMass'] = ap_mass
+        ap_b['bulletAirDrag'] = ap_drag
+        ap_b['bulletRicochetAt'] = ap_ricochet
+        ap_b['bulletAlwaysRicochetAt'] = ap_always_ric
+        ap_b['bulletCapNormalizeMaxAngle'] = ap_norm
+        ap_b['bulletDetonator'] = ap_det
+        ap_b['bulletDetonatorThreshold'] = ap_det_thr
 
         shell_ids_created = [str(ids['heId']), str(ids['apId'])]
         ext['battle'].setdefault('shells', {})[str(ids['heId'])] = he_b
@@ -1576,12 +2031,15 @@ def install_custom_ship(spec):
             sec_b = copy.deepcopy(sec_src_sh)
             sec_b['alphaDamage'] = round(sec_dmg, 1)
             sec_b['bulletSpeed'] = round(sec_spd, 1)
+            sec_b['alphaPiercingHE'] = sec_pen
+            sec_b['bulletMass'] = sec_mass
+            sec_b['bulletAirDrag'] = sec_drag
+            sec_b['bulletDiametr'] = sec_diam
             ext['battle']['shells'][str(ids['secShellId'])] = sec_b
             ext['battle']['projectiles'][str(ids['secShellId'])] = round(sec_fire, 4)
             shell_ids_created.append(str(ids['secShellId']))
 
         # Battle ship hull tables & custom consumables
-        bh = base['hullMid']
         battle_ab = {}
         needs_catapult = False
         for c in chosen_cons:
@@ -1590,23 +2048,24 @@ def install_custom_ship(spec):
                 needs_catapult = True
         ext['battle']['abilities'][ship_sid] = battle_ab
         if needs_catapult:
-            base_cat = battle.get('catapults', {}).get(base_sid, {}).get(bh, 0)
+            base_cat_tbl = _btable('catapults', base_sid) or {}
+            base_cat = base_cat_tbl.get(bh, 0)
             ext['battle'].setdefault('catapults', {})[ship_sid] = {hull_mid: base_cat}
         else:
             ext['battle'].get('catapults', {}).pop(ship_sid, None)
-        ext['battle']['antiAir'][ship_sid] = {hull_mid: copy.deepcopy(battle['antiAir'][base_sid][bh])}
-        ext['battle']['armor'][ship_sid] = {hull_mid: copy.deepcopy(battle['armor'][base_sid][bh])}
-        ext['battle']['defenses'][ship_sid] = {hull_mid: copy.deepcopy(battle['defenses'][base_sid][bh])}
-        ext['battle']['fires'][ship_sid] = {hull_mid: copy.deepcopy(battle['fires'][base_sid][bh])}
-        ext['battle']['floods'][ship_sid] = {hull_mid: copy.deepcopy(battle['floods'][base_sid][bh])}
-        vis_b = copy.deepcopy(battle['visibility'][base_sid][bh])
+        ext['battle']['antiAir'][ship_sid] = {hull_mid: copy.deepcopy(_btable('antiAir', base_sid)[bh])}
+        ext['battle']['armor'][ship_sid] = {hull_mid: copy.deepcopy(_btable('armor', base_sid)[bh])}
+        ext['battle']['defenses'][ship_sid] = {hull_mid: copy.deepcopy(_btable('defenses', base_sid)[bh])}
+        ext['battle']['fires'][ship_sid] = {hull_mid: copy.deepcopy(_btable('fires', base_sid)[bh])}
+        ext['battle']['floods'][ship_sid] = {hull_mid: copy.deepcopy(_btable('floods', base_sid)[bh])}
+        vis_b = copy.deepcopy(_btable('visibility', base_sid)[bh])
         vis_b['ship'] = round(conceal_ship, 2)
         vis_b['plane'] = round(conceal_plane, 2)
         ext['battle']['visibility'][ship_sid] = {hull_mid: vis_b}
 
         # Battle secondaries
         if has_sec:
-            base_secs = copy.deepcopy(battle['secondaries'][base_sid][bh])
+            base_secs = copy.deepcopy(_btable('secondaries', base_sid)[bh])
             sec_out = []
             for i, sb in enumerate(base_secs):
                 _, sdonor = chosen_secs[i]
@@ -1616,6 +2075,8 @@ def install_custom_ship(spec):
                 sb['power'] = int(round(sec_dmg / 3.0))
                 sb['ammoTypes'] = ['HE']
                 sb['ammo'] = [[ids['secShellId'], round(sec_spd, 1), 0, 0]]
+                if sec_disp_b:
+                    sb['dispersion'] = [copy.deepcopy(sec_disp_b)]
                 sec_out.append(sb)
             ext['battle']['secondaries'][ship_sid] = {hull_mid: sec_out}
         else:
@@ -1623,8 +2084,6 @@ def install_custom_ship(spec):
 
         # Battle main artillery + torpedoes
         mount_barrels = [int(donor['barrels']) for _, donor, _ in chosen_main]
-        base_disp = copy.deepcopy(battle['ships'][base_sid][bh][base['artMid']]['dispersion'][0])
-        base_disp['sigma'] = round(gun_sigma, 2)
         gun_entry = {
             'barrels': max(mount_barrels),
             'count': len(chosen_main),
@@ -1634,7 +2093,7 @@ def install_custom_ship(spec):
             'delay': round(gun_delay, 2),
             'ammoTypes': ['HE', 'AP'],
             'ammo': [[ids['heId'], round(he_spd, 1), 0, 0], [ids['apId'], round(ap_spd, 1), 0, 0]],
-            'dispersion': [copy.deepcopy(base_disp) for _ in chosen_main],
+            'dispersion': [copy.deepcopy(main_disp_b) for _ in chosen_main],
         }
         ship_weapons = {art_mid: gun_entry}
 
@@ -1758,9 +2217,13 @@ def install_custom_ship(spec):
         if has_sec:
             sec_cal_mm = int(round(sec_src_sh['bulletDiametr'] * 1000))
             mo_add['IDS_' + sec_shell_name.upper()] = u'%d mm Sec HE (%s)' % (sec_cal_mm, display_name)
+        mo_encoded = {}
         for mk, mv in mo_add.items():
-            mo[mk] = mv.encode('utf-8')
+            enc = mv.encode('utf-8')
+            mo[mk] = enc
+            mo_encoded[mk] = enc
         write_mo(CAT.MO_PATH, mo)
+        _sync_extra_mo(add_dict=mo_encoded)
 
         # 6. Register in custom-armory-offers.json
         co = CAT.read_json(CAT.CUSTOM_OFFERS_PATH) if os.path.isfile(CAT.CUSTOM_OFFERS_PATH) else {'offers': []}
@@ -1795,8 +2258,12 @@ def install_custom_ship(spec):
         ]
         write_json(CAT.CUSTOM_CONSUMABLES_PATH, cc_doc, compact=False)
 
-        # Save normalized consumables into spec_saved for future editing
+        # 6c. Save custom F-Key (Combat Instructions / Burst Fire) config
+        _save_combat_order(ship_sid, fkey_server)
+
+        # Save normalized consumables & F-Key into spec_saved for future editing
         spec_saved['consumables'] = [{'type': c['type'], 'params': c['norm']} for c in chosen_cons]
+        spec_saved['fKey'] = fkey_norm
 
         # 7. Save in custom-ships-registry.json
         reg = _load_registry()
@@ -1814,6 +2281,7 @@ def install_custom_ship(spec):
             'offerId': offer_id,
             'coalPrice': coal_price,
             'goldPrice': gold_price,
+            'fKeyMode': fkey_norm.get('mode', 'none'),
             'createdAt': int(time.time()),
             'ownedRecordNames': owned_records,
             'hullMid': hull_mid,
@@ -1871,9 +2339,10 @@ def install_custom_carrier(spec):
     if not display_name:
         raise ValueError('Display name is required')
     description = (spec.get('description') or (u'Custom AirCarrier based on %s.' % base['title'])).strip()
-    level = max(8, min(10, int(spec.get('level', base['level']))))
+    level = max(8, min(11, int(spec.get('level', base['level']))))
     coal_price = max(1, int(spec.get('coalPrice', 100000)))
     gold_price = max(1, int(spec.get('goldPrice', 20000)))
+    fkey_norm, fkey_server = _normalize_f_key(spec, allow_burst=False)
 
     # Hull overrides
     hp = max(5000, int(spec.get('hp', base['hp'])))
@@ -1994,25 +2463,31 @@ def install_custom_carrier(spec):
     at_depth = max(0.05, min(1.0, float(tb_spec.get('torpDepth', dtb['torpDepth']))))
 
     # Dive Bomber & Bomb customization
+    def _num(dct, key, dft, alt_key=None):
+        v = dct.get(key)
+        if (v is None or v == '') and alt_key:
+            v = dct.get(alt_key)
+        return float(dft if (v is None or v == '') else v)
+
     db_spec = spec.get('diveBomber') or {}
     db_key = db_spec.get('donorKey') or d_def['diveKey']
     if db_key not in donor_db_map:
         db_key = cat['donorDiveBombers'][0]['key']
     ddb = donor_db_map[db_key]
-    db_spd = max(50.0, min(600.0, float(db_spec.get('speedMove', ddb['speedMove']))))
-    db_spd_l = max(50.0, min(600.0, float(db_spec.get('speedLoaded', ddb['speedLoaded']))))
-    db_hp = max(100, min(50000, int(db_spec.get('hp', ddb['hp']))))
-    db_rear = max(0.0, min(1000.0, float(db_spec.get('rearDps', ddb['rearDps']))))
-    db_svc = max(0.2, min(60.0, float(db_spec.get('serviceTime', ddb['serviceTime']))))
-    db_fuel = max(30.0, min(1800.0, float(db_spec.get('fuelTime', ddb['fuelTime']))))
-    db_sc_auto = max(0.1, min(3.0, float(db_spec.get('salvoAuto', ddb['salvoAuto']))))
-    db_sc_man = max(0.1, min(3.0, float(db_spec.get('salvoManual', ddb['salvoManual']))))
-    db_sc_def = max(0.1, min(4.0, float(db_spec.get('salvoDefense', ddb['salvoDefense']))))
-    db_fall = max(0.05, min(3.0, float(db_spec.get('bombFallTime', ddb['bombFallTime']))))
-    db_vis_ship = max(3.0, min(30.0, float(db_spec.get('visionShip', ddb['visionShip']))))
-    db_vis_plane = max(3.0, min(25.0, float(db_spec.get('visionPlane', ddb['visionPlane']))))
-    db_det_ship = max(1.0, min(20.0, float(db_spec.get('detectShip', ddb['detectShip']))))
-    db_det_plane = max(1.0, min(20.0, float(db_spec.get('detectPlane', ddb['detectPlane']))))
+    db_spd = max(50.0, min(600.0, _num(db_spec, 'speedMove', ddb['speedMove'])))
+    db_spd_l = max(50.0, min(600.0, _num(db_spec, 'speedLoaded', ddb['speedLoaded'])))
+    db_hp = max(100, min(50000, int(_num(db_spec, 'hp', ddb['hp']))))
+    db_rear = max(0.0, min(1000.0, _num(db_spec, 'rearDps', ddb['rearDps'])))
+    db_svc = max(0.2, min(60.0, _num(db_spec, 'serviceTime', ddb['serviceTime'])))
+    db_fuel = max(30.0, min(1800.0, _num(db_spec, 'fuelTime', ddb['fuelTime'])))
+    db_sc_auto = max(0.1, min(3.0, _num(db_spec, 'salvoAuto', ddb['salvoAuto'], 'scaleAuto')))
+    db_sc_man = max(0.1, min(3.0, _num(db_spec, 'salvoManual', ddb['salvoManual'], 'scaleManual')))
+    db_sc_def = max(0.1, min(4.0, _num(db_spec, 'salvoDefense', ddb['salvoDefense'], 'scaleDef')))
+    db_fall = max(0.05, min(3.0, _num(db_spec, 'bombFallTime', ddb['bombFallTime'], 'fallTime')))
+    db_vis_ship = max(3.0, min(30.0, _num(db_spec, 'visionShip', ddb['visionShip'])))
+    db_vis_plane = max(3.0, min(25.0, _num(db_spec, 'visionPlane', ddb['visionPlane'])))
+    db_det_ship = max(1.0, min(20.0, _num(db_spec, 'detectShip', ddb['detectShip'])))
+    db_det_plane = max(1.0, min(20.0, _num(db_spec, 'detectPlane', ddb['detectPlane'])))
 
     b_key = db_spec.get('bombKey') or ddb['bombKey']
     if b_key not in donor_bomb_map:
@@ -2043,6 +2518,16 @@ def install_custom_carrier(spec):
         items = CAT.read_json(os.path.join(DATA, 'items.json'))
         ext = CAT.read_json(os.path.join(DATA, 'ship-extensions.json'))
         off = CAT.read_json(CAT.OFFLINE_SHIPS_PATH)
+        stock_dump = CAT.read_json(CAT.STOCK_DUMP_PATH) if os.path.isfile(CAT.STOCK_DUMP_PATH) else {}
+
+        # Merge stock battle tables with ship-extensions battle tables so T11 superships & shells resolve uniformly
+        all_shells_b = dict(battle['shells'])
+        all_shells_b.update(ext.get('battle', {}).get('shells', {}))
+        def _btable(tbl_name, sid_k):
+            v = battle.get(tbl_name, {}).get(sid_k)
+            if v is not None:
+                return v
+            return ext.get('battle', {}).get(tbl_name, {}).get(sid_k)
         stock_dump = CAT.read_json(CAT.STOCK_DUMP_PATH) if os.path.isfile(CAT.STOCK_DUMP_PATH) else {}
 
         # Collect all used IDs and indices
@@ -2148,27 +2633,44 @@ def install_custom_carrier(spec):
         # 1c. Create optional custom Secondary Shell record (ISA velocity clamped!)
         sec_shell_name = None
         sec_src_sh = None
+        cv_sec_disp_ui = cv_sec_disp_b = cv_sec_disp_comp = cv_sec_disp_mount = None
+        cv_sec_pen = 21.0
+        cv_sec_mass = 25.0
+        cv_sec_drag = 0.35
+        cv_sec_diam = 0.127
         if has_sec:
+            all_shells_cv = dict(battle['shells'])
+            all_shells_cv.update(ext.get('battle', {}).get('shells', {}))
             first_sec_donor = chosen_secs[0][1] if chosen_secs else None
             sec_src_id = str((first_sec_donor['ammoId'] if first_sec_donor else base_sec_slots[0]['ammoId']) or '')
-            sec_src_sh = battle['shells'].get(sec_src_id)
+            sec_src_sh = all_shells_cv.get(sec_src_id)
             if not sec_src_sh:
                 sec_src_id, sec_src_sh = next(
                     (k, v) for k, v in battle['shells'].items() if v.get('ammoType') == 'HE' and v.get('alphaDamage', 0) <= 2500)
-            sec_tpl = None
-            for sname_k, srec_k in stock_dump.get('shells', {}).items():
-                if str(srec_k.get('id', '')) == sec_src_id:
-                    sec_tpl = sname_k
-                    break
+            sec_tpl = (first_sec_donor.get('shellTemplate') if first_sec_donor else None)
+            if not sec_tpl:
+                for sname_k, srec_k in stock_dump.get('shells', {}).items():
+                    if str(srec_k.get('id', '')) == sec_src_id:
+                        sec_tpl = sname_k
+                        break
             sec_tpl = sec_tpl or 'PJPA004_Shell_127mm_HE_Type_0'
-            sec_safe = safe_max_bullet_speed(
-                sec_src_sh.get('bulletMass', 25.0),
-                sec_src_sh.get('bulletDiametr', 0.127),
-                sec_src_sh.get('bulletAirDrag', 0.35),
-            )
+            def _cv_opt_f(dct, key, dft, lo, hi, nd=4):
+                v = dct.get(key)
+                if v is None or v == '':
+                    v = dft
+                return round(max(lo, min(hi, float(v))), nd)
+            cv_sec_pen = _cv_opt_f(sec_spec, 'alphaPiercingHE', float(sec_src_sh.get('alphaPiercingHE', 21.0)), 1.0, 500.0, 1)
+            cv_sec_mass = _cv_opt_f(sec_spec, 'bulletMass', float(sec_src_sh.get('bulletMass', 25.0)), 0.5, 5000.0, 2)
+            cv_sec_drag = _cv_opt_f(sec_spec, 'bulletAirDrag', float(sec_src_sh.get('bulletAirDrag', 0.35)), 0.05, 2.0, 4)
+            cv_sec_diam = float(sec_src_sh.get('bulletDiametr', 0.127))
+            sec_safe = safe_max_bullet_speed(cv_sec_mass, cv_sec_diam, cv_sec_drag)
             if sec_spd > sec_safe:
                 warnings.append('Secondary shell velocity capped from %.0f to %.0f m/s (0.7.12 ISA 44.3km crash guard).' % (sec_spd, sec_safe))
                 sec_spd = sec_safe
+            cv_base_secs_raw = battle.get('secondaries', {}).get(base_sid, {}).get(base['hullMid']) or []
+            cv_base_sec_disp = (cv_base_secs_raw[0].get('dispersion') or [{}])[0] if cv_base_secs_raw else {}
+            cv_sec_disp_ui, cv_sec_disp_b, cv_sec_disp_comp, cv_sec_disp_mount = _normalize_dispersion(
+                sec_spec.get('dispersion'), cv_base_sec_disp, is_sec=True)
             sec_shell_name = '%s_SEC_%s' % (ids['secShellIdx'], slug[:10].upper())
             recs[sec_shell_name] = {
                 '$template': sec_tpl,
@@ -2177,6 +2679,10 @@ def install_custom_carrier(spec):
                 'alphaDamage': round(sec_dmg, 1),
                 'damage': round(sec_dmg * 0.75, 1),
                 'bulletSpeed': round(sec_spd, 1),
+                'bulletDiametr': cv_sec_diam,
+                'bulletMass': cv_sec_mass,
+                'bulletAirDrag': cv_sec_drag,
+                'alphaPiercingHE': cv_sec_pen,
                 'burnProb': round(sec_fire, 4),
                 'costCR': 10,
                 'typeinfo': {'nation': base['nation'], 'species': 'Artillery', 'type': 'Projectile'},
@@ -2401,36 +2907,27 @@ def install_custom_carrier(spec):
 
         if has_sec and base.get('atbaComp'):
             s_set = {'maxDist': round(sec_dist_km * 1000.0, 1)}
+            if cv_sec_disp_comp:
+                s_set.update(cv_sec_disp_comp)
             for sslot, sdonor in chosen_secs:
                 if not sslot.get('hp'):
                     continue
-                if sdonor is not None:
-                    src_ship, src_comp, src_hp = sdonor['shipName'], sdonor['comp'], sdonor['hp']
-                    has_hl = sdonor.get('hasHitLocationATBA', True)
-                else:
-                    src_ship, src_comp, src_hp = base['name'], base['atbaComp'], sslot['hp']
-                    has_hl = sslot.get('hasHitLocationATBA', True)
                 mount_set = {
                     'ammoList': [sec_shell_name],
                     'shotDelay': round(sec_delay, 2),
                 }
+                if cv_sec_disp_mount:
+                    mount_set.update(cv_sec_disp_mount)
                 if sslot.get('horizSector'):
                     mount_set['horizSector'] = list(sslot['horizSector'])
                 if 'deadZone' in sslot:
                     mount_set['deadZone'] = list(sslot['deadZone'])
                 if sslot.get('position'):
                     mount_set['position'] = list(sslot['position'])
-                if has_hl:
-                    mount_set['HitLocationATBA'] = {
-                        '$derive': [src_ship, src_comp, src_hp, 'HitLocationATBA'],
-                        '$drop': [],
-                        '$set': {'splashBoxes': []},
-                    }
-                s_set[sslot['hp']] = {
-                    '$derive': [src_ship, src_comp, src_hp],
-                    '$drop': [],
-                    '$set': mount_set,
-                }
+                has_hl = (sdonor.get('hasHitLocationATBA', True) if sdonor is not None else sslot.get('hasHitLocationATBA', True))
+                s_set[sslot['hp']] = _build_mount_from_donor(
+                    recs, sdonor, mount_set, 'HitLocationATBA' if has_hl else None,
+                    fallback_derive=[base['name'], base['atbaComp'], sslot['hp']])
             ship_components['A_CustomATBA'] = {
                 '$derive': [base['name'], base['atbaComp']],
                 '$drop': [],
@@ -2607,6 +3104,10 @@ def install_custom_carrier(spec):
             sec_b = copy.deepcopy(sec_src_sh)
             sec_b['alphaDamage'] = round(sec_dmg, 1)
             sec_b['bulletSpeed'] = round(sec_spd, 1)
+            sec_b['alphaPiercingHE'] = cv_sec_pen
+            sec_b['bulletMass'] = cv_sec_mass
+            sec_b['bulletAirDrag'] = cv_sec_drag
+            sec_b['bulletDiametr'] = cv_sec_diam
             ext['battle'].setdefault('shells', {})[str(ids['secShellId'])] = sec_b
             ext['battle'].setdefault('projectiles', {})[str(ids['secShellId'])] = round(sec_fire, 4)
             shell_ids_created.append(str(ids['secShellId']))
@@ -2658,6 +3159,8 @@ def install_custom_carrier(spec):
                 sb_tmpl['power'] = int(round(sec_dmg / 3.0))
                 sb_tmpl['ammoTypes'] = [sec_src_sh.get('ammoType', 'HE')]
                 sb_tmpl['ammo'] = [[ids['secShellId'], round(sec_spd, 1), 0, 0]]
+                if cv_sec_disp_b:
+                    sb_tmpl['dispersion'] = [copy.deepcopy(cv_sec_disp_b)]
                 new_sec_b.append(sb_tmpl)
             ext['battle']['secondaries'][ship_sid] = {hull_mid: new_sec_b}
         else:
@@ -2761,10 +3264,22 @@ def install_custom_carrier(spec):
         cf_doc[tb_plane_name] = tb_form
         write_json(CUSTOM_CV_FORMATIONS_PATH, cf_doc, compact=False)
 
+        # 6d. Save custom F-Key (Combat Instructions) config for CV
+        _save_combat_order(ship_sid, fkey_server)
+
         spec_saved = copy.deepcopy(spec)
         spec_saved.pop('editShipId', None)
         spec_saved['shipKind'] = 'AirCarrier'
         spec_saved['consumables'] = [{'type': c['type'], 'params': c['norm']} for c in chosen_cons]
+        spec_saved['fKey'] = fkey_norm
+        if has_sec and isinstance(spec_saved.get('secondaries'), dict):
+            spec_saved['secondaries'].update({
+                'bulletSpeed': sec_spd,
+                'alphaPiercingHE': cv_sec_pen,
+                'bulletMass': cv_sec_mass,
+                'bulletAirDrag': cv_sec_drag,
+                'dispersion': cv_sec_disp_ui,
+            })
 
         # 7. Save in custom-ships-registry.json
         reg = _load_registry()
@@ -2782,6 +3297,7 @@ def install_custom_carrier(spec):
             'offerId': offer_id,
             'coalPrice': coal_price,
             'goldPrice': gold_price,
+            'fKeyMode': fkey_norm.get('mode', 'none'),
             'createdAt': int(time.time()),
             'ownedRecordNames': owned_records,
             'hullMid': hull_mid,
@@ -2814,3 +3330,277 @@ def install_custom_carrier(spec):
     except Exception:
         _restore_snapshot(copied, extra_created)
         raise
+
+
+# ==============================================================================
+# Container Queue & Drop-Rate Manager (port_boxes + qa-0712.sqlite3)
+# ==============================================================================
+
+DB_PATH = os.path.join(SERVER, 'saves', 'qa-0712.sqlite3')
+
+
+def _ensure_server_path():
+    if SERVER in sys.path:
+        sys.path.remove(SERVER)
+    sys.path.insert(0, SERVER)
+
+
+def _read_custom_containers_doc():
+    if os.path.isfile(CAT.CUSTOM_CONTAINERS_PATH):
+        try:
+            doc = CAT.read_json(CAT.CUSTOM_CONTAINERS_PATH)
+            if isinstance(doc, dict):
+                doc.setdefault('schema', 1)
+                doc.setdefault('perType', {})
+                return doc
+        except Exception:
+            pass
+    return {'schema': 1, 'perType': {}}
+
+
+def _backup_save_db():
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    folder = os.path.join(BACKUPS_ROOT, 'containers-' + stamp)
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    dst = os.path.join(folder, 'qa-0712.sqlite3')
+    shutil.copy2(DB_PATH, dst)
+    return dst
+
+
+def get_container_state():
+    import sqlite3
+    _ensure_server_path()
+    import port_boxes
+    import port_store
+
+    doc = _read_custom_containers_doc()
+    per_type = {}
+    for cid in xrange(52):
+        cfg = port_boxes.default_container_profile(cid)
+        ov = doc.get('perType', {}).get(str(cid))
+        if isinstance(ov, dict):
+            cfg.update(ov)
+        per_type[str(cid)] = cfg
+
+    counts = {}
+    total = 0
+    cur_box = 0
+    mega_pity = {'ship': 0, 'super': 0}
+    queue = []
+    if os.path.isfile(DB_PATH):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            state = port_store.read(conn)
+            queue = list(port_boxes._queue(state))
+            total = len(queue)
+            cur_box = queue[-1] if queue else 0
+            for cid in queue:
+                counts[str(cid)] = counts.get(str(cid), 0) + 1
+            mega_pity = state.get('megaPity') or {'ship': 0, 'super': 0}
+        finally:
+            conn.close()
+
+    return {
+        'ok': True,
+        'inStorage': total,
+        'curBoxType': cur_box,
+        'counts': counts,
+        'recentTail': queue[-20:],
+        'megaPity': mega_pity,
+        'perType': per_type,
+        'overriddenIds': sorted(int(k) for k in doc.get('perType', {}).keys()),
+    }
+
+
+def _normalize_container_rates(raw, fallback):
+    def clamp_f(k, lo, hi, dft):
+        try:
+            v = float(raw.get(k, dft))
+        except Exception:
+            v = float(dft)
+        return round(max(lo, min(hi, v)), 2)
+
+    def clamp_i(k, lo, hi, dft):
+        try:
+            v = int(float(raw.get(k, dft)))
+        except Exception:
+            v = int(dft)
+        return max(lo, min(hi, v))
+
+    out = {
+        'useStock': bool(raw.get('useStock', fallback.get('useStock', False))),
+        'goldRate': clamp_f('goldRate', 0.0, 100.0, fallback['goldRate']),
+        'goldPity': clamp_i('goldPity', 0, 500, fallback['goldPity']),
+        'superRate': clamp_f('superRate', 0.0, 100.0, fallback['superRate']),
+        'superPity': clamp_i('superPity', 0, 500, fallback['superPity']),
+        'allowCustomShips': bool(raw.get('allowCustomShips', fallback.get('allowCustomShips', True))),
+        'creditsMin': clamp_i('creditsMin', 0, 500000000, fallback['creditsMin']),
+        'creditsMax': clamp_i('creditsMax', 0, 500000000, fallback['creditsMax']),
+        'goldMin': clamp_i('goldMin', 0, 1000000, fallback['goldMin']),
+        'goldMax': clamp_i('goldMax', 0, 1000000, fallback['goldMax']),
+        'coalMin': clamp_i('coalMin', 0, 10000000, fallback['coalMin']),
+        'coalMax': clamp_i('coalMax', 0, 10000000, fallback['coalMax']),
+        'steelMin': clamp_i('steelMin', 0, 10000000, fallback['steelMin']),
+        'steelMax': clamp_i('steelMax', 0, 10000000, fallback['steelMax']),
+        'freeXPMin': clamp_i('freeXPMin', 0, 10000000, fallback['freeXPMin']),
+        'freeXPMax': clamp_i('freeXPMax', 0, 10000000, fallback['freeXPMax']),
+        'flagCountMin': clamp_i('flagCountMin', 0, 1000, fallback['flagCountMin']),
+        'flagCountMax': clamp_i('flagCountMax', 0, 1000, fallback['flagCountMax']),
+        'camoCountMin': clamp_i('camoCountMin', 0, 1000, fallback['camoCountMin']),
+        'camoCountMax': clamp_i('camoCountMax', 0, 1000, fallback['camoCountMax']),
+        'modCountMin': clamp_i('modCountMin', 0, 100, fallback['modCountMin']),
+        'modCountMax': clamp_i('modCountMax', 0, 100, fallback['modCountMax']),
+    }
+    for lo_k, hi_k in (('creditsMin', 'creditsMax'), ('goldMin', 'goldMax'),
+                       ('coalMin', 'coalMax'), ('steelMin', 'steelMax'),
+                       ('freeXPMin', 'freeXPMax'), ('flagCountMin', 'flagCountMax'),
+                       ('camoCountMin', 'camoCountMax'), ('modCountMin', 'modCountMax')):
+        if out[hi_k] < out[lo_k]:
+            out[hi_k] = out[lo_k]
+    return out
+
+
+def save_container_rates(payload):
+    _ensure_server_path()
+    import port_boxes
+
+    doc = _read_custom_containers_doc()
+    per_type = doc.setdefault('perType', {})
+
+    reset_ids = payload.get('resetIds') or []
+    for raw_id in reset_ids:
+        cid = int(raw_id)
+        per_type.pop(str(cid), None)
+
+    target_ids = payload.get('containerIds') or []
+    raw_rates = payload.get('rates')
+    if target_ids and isinstance(raw_rates, dict):
+        for raw_id in target_ids:
+            cid = int(raw_id)
+            if not (0 <= cid <= 51):
+                raise ValueError('Invalid container id: %s' % raw_id)
+            fb = port_boxes.default_container_profile(cid)
+            per_type[str(cid)] = _normalize_container_rates(raw_rates, fb)
+
+    write_json(CAT.CUSTOM_CONTAINERS_PATH, doc, compact=False)
+    st = get_container_state()
+    st['message'] = 'Container drop rates saved to server/data/custom-containers.json.'
+    return st
+
+
+def add_containers_to_account(payload):
+    import sqlite3
+    running = running_game_processes()
+    if running:
+        raise RuntimeError('Close the game/server before modifying containers: ' + ', '.join(running))
+    if not os.path.isfile(DB_PATH):
+        raise RuntimeError('Save database not found: ' + DB_PATH)
+
+    items = payload.get('items') or []
+    added = []
+    for row in items:
+        cid = int(row.get('id', -1))
+        cnt = int(row.get('count', 0))
+        if not (0 <= cid <= 51):
+            raise ValueError('Invalid container ID: %s' % cid)
+        if cnt < 1 or cnt > 500:
+            raise ValueError('Container count must be 1..500 (got %s)' % cnt)
+        added.extend([cid] * cnt)
+    if not added:
+        raise ValueError('Select at least one container to add.')
+    if len(added) > 2000:
+        raise ValueError('Too many containers added at once (max 2000).')
+
+    _ensure_server_path()
+    import port_boxes
+    import port_store
+
+    bk = _backup_save_db()
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            state = port_store.read(conn)
+            queue = list(port_boxes._queue(state))
+            if payload.get('putOnBottom'):
+                new_queue = added + queue
+            else:
+                new_queue = queue + added
+            port_boxes._store(state, new_queue)
+            state.setdefault('megaPity', {'ship': 0, 'super': 0})
+            port_store.save(conn, state)
+        check = conn.execute('PRAGMA integrity_check').fetchone()
+        if not check or check[0] != 'ok':
+            raise RuntimeError('SQLite integrity check failed: %r' % (check,))
+    except Exception:
+        conn.close()
+        shutil.copy2(bk, DB_PATH)
+        raise
+    conn.close()
+
+    st = get_container_state()
+    st['addedCount'] = len(added)
+    st['backup'] = bk
+    st['message'] = 'Added %d container(s) to account (total in barge: %d).' % (len(added), st['inStorage'])
+    return st
+
+
+def remove_containers_from_account(payload):
+    import sqlite3
+    running = running_game_processes()
+    if running:
+        raise RuntimeError('Close the game/server before modifying containers: ' + ', '.join(running))
+    if not os.path.isfile(DB_PATH):
+        raise RuntimeError('Save database not found: ' + DB_PATH)
+
+    _ensure_server_path()
+    import port_boxes
+    import port_store
+
+    bk = _backup_save_db()
+    conn = sqlite3.connect(DB_PATH)
+    removed = 0
+    try:
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            state = port_store.read(conn)
+            queue = list(port_boxes._queue(state))
+            if payload.get('clearAll'):
+                removed = len(queue)
+                new_queue = []
+            elif payload.get('containerId') is not None:
+                cid = int(payload['containerId'])
+                limit = int(payload.get('count') or 0)
+                if limit > 0:
+                    # Remove from the top/end first
+                    new_queue = []
+                    to_drop = limit
+                    for x in reversed(queue):
+                        if x == cid and to_drop > 0:
+                            to_drop -= 1
+                            removed += 1
+                        else:
+                            new_queue.append(x)
+                    new_queue.reverse()
+                else:
+                    new_queue = [x for x in queue if x != cid]
+                    removed = len(queue) - len(new_queue)
+            else:
+                raise ValueError('Specify clearAll or containerId.')
+            port_boxes._store(state, new_queue)
+            port_store.save(conn, state)
+        check = conn.execute('PRAGMA integrity_check').fetchone()
+        if not check or check[0] != 'ok':
+            raise RuntimeError('SQLite integrity check failed: %r' % (check,))
+    except Exception:
+        conn.close()
+        shutil.copy2(bk, DB_PATH)
+        raise
+    conn.close()
+
+    st = get_container_state()
+    st['removedCount'] = removed
+    st['backup'] = bk
+    st['message'] = 'Removed %d container(s) (remaining: %d).' % (removed, st['inStorage'])
+    return st
